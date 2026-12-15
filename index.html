@@ -472,9 +472,9 @@
 
   <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwP3XdIIKc5NXR8wicjR7KEgeRCJpwQ_F_P3x5caJ89XHPvcEbcWPkEqvmNXduUKyXS/exec";
-    const CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-2.5-flash-lite"];
-    const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"];
-    const IMG_MODELS = ["gemini-nano-banana-3", "gemini-3.1-flash-lite-image", "gemini-3.1-flash-image", "gemini-2.5-flash-image"];
+    const CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"];
+    const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
+    const IMG_MODELS = ["gemini-nano-banana-3", "gemini-3.1-flash-lite-image", "gemini-3.1-flash-image"];
 
     const AVATARS = {
       lyra: {
@@ -1910,7 +1910,7 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
       if (dualCheck.dual || (state.dualMode && !dualOff && !(sw.target && sw.pureSwitch))) {
         extractAndSaveLifeLog(cleanInput);
         if (!hasGeminiAuth()) {
-          reportNyxError('API Key', 'PROXY_URL set karo', true);
+          reportNyxError('Proxy URL', 'PROXY_URL set karo', true);
           return;
         }
         await runTagTeamDebate(cleanInput, fromMic, dualCheck.pure);
