@@ -53,7 +53,25 @@ jobs:
           mkdir -p android/app/src/main/java/com/sarbojeet/nyxai
           mkdir -p android/app/src/main/res/xml
           cp native-android/NyxAgentAccessibilityService.java android/app/src/main/java/com/sarbojeet/nyxai/
+          cp native-android/NyxAgentPlugin.java android/app/src/main/java/com/sarbojeet/nyxai/
           cp native-android/nyx_accessibility_config.xml android/app/src/main/res/xml/
+          python3 - << 'PYEOF'
+          from pathlib import Path
+          ma = Path("android/app/src/main/java/com/sarbojeet/nyxai/MainActivity.java")
+          ma.write_text('''package com.sarbojeet.nyxai;
+
+import android.os.Bundle;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(NyxAgentPlugin.class);
+        super.onCreate(savedInstanceState);
+    }
+}
+''')
+          PYEOF
 
       - name: Build Debug APK
         run: |
