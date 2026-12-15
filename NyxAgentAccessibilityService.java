@@ -1,4 +1,4 @@
-package com.sarbojeet.nyxai;
+ package com.sarbojeet.nyxai;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
@@ -19,7 +19,6 @@ public class NyxAgentAccessibilityService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        // Passive observation only when explicitly triggered by user-confirmed action
     }
 
     @Override
