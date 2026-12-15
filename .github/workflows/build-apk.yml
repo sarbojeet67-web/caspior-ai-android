@@ -25,6 +25,9 @@ jobs:
 
       - name: Install Capacitor & Add Android
         run: |
+                 mkdir -p www
+       cp -f index.html manifest.json sw.js icon-192.png icon-512.png www/ 2>/dev/null || true
+       
           npm install
           npx cap add android
           npx cap sync android
