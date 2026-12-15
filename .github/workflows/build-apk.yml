@@ -49,29 +49,14 @@ jobs:
           if "nyx_agent_service_desc" not in s:
               s = s.replace("</resources>", '    <string name="nyx_agent_service_desc">Nyx AI Smart Agent (Runs only with your permission)</string>\n</resources>')
               sp.write_text(s)
+          ma = Path("android/app/src/main/java/com/sarbojeet/nyxai/MainActivity.java")
+          ma.write_text("package com.sarbojeet.nyxai;\n\nimport android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(NyxAgentPlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}\n")
           PYEOF
           mkdir -p android/app/src/main/java/com/sarbojeet/nyxai
           mkdir -p android/app/src/main/res/xml
           cp native-android/NyxAgentAccessibilityService.java android/app/src/main/java/com/sarbojeet/nyxai/
           cp native-android/NyxAgentPlugin.java android/app/src/main/java/com/sarbojeet/nyxai/
           cp native-android/nyx_accessibility_config.xml android/app/src/main/res/xml/
-          python3 - << 'PYEOF'
-          from pathlib import Path
-          ma = Path("android/app/src/main/java/com/sarbojeet/nyxai/MainActivity.java")
-          ma.write_text('''package com.sarbojeet.nyxai;
-
-import android.os.Bundle;
-import com.getcapacitor.BridgeActivity;
-
-public class MainActivity extends BridgeActivity {
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(NyxAgentPlugin.class);
-        super.onCreate(savedInstanceState);
-    }
-}
-''')
-          PYEOF
 
       - name: Build Debug APK
         run: |
