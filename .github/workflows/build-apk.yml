@@ -25,54 +25,35 @@ jobs:
 
       - name: Install Capacitor & Add Android
         run: |
-                 mkdir -p www
-       cp -f index.html manifest.json sw.js icon-192.png icon-512.png www/ 2>/dev/null || true
-       
+          mkdir -p www
+          cp -f index.html manifest.json sw.js icon-192.png icon-512.png www/ 2>/dev/null || true
           npm install
           npx cap add android
           npx cap sync android
 
       - name: Configure Android Permissions & Native Agent Service
         run: |
-          MANIFEST="android/app/src/main/AndroidManifest.xml"
           python3 - << 'PYEOF'
           from pathlib import Path
-          m = Path("android/app/src/main/AndroidManifest.xml").read_text()
-          perms = '''    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />'''
+          mp = Path("android/app/src/main/AndroidManifest.xml")
+          m = mp.read_text()
+          perms = '    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />'
           if "RECORD_AUDIO" not in m:
               m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', perms, 1)
-          svc = '''        <service
-            android:name="com.sarbojeet.nyxai.NyxAgentAccessibilityService"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/nyx_accessibility_config" />
-        </service>
-    </application>'''
+          svc = '        <service android:name="com.sarbojeet.nyxai.NyxAgentAccessibilityService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/nyx_accessibility_config" /></service>\n    </application>'
           if "NyxAgentAccessibilityService" not in m:
               m = m.replace("    </application>", svc, 1)
-          Path("android/app/src/main/AndroidManifest.xml").write_text(m)
+          mp.write_text(m)
+          sp = Path("android/app/src/main/res/values/strings.xml")
+          s = sp.read_text()
+          if "nyx_agent_service_desc" not in s:
+              s = s.replace("</resources>", '    <string name="nyx_agent_service_desc">Nyx AI Smart Agent (Runs only with your permission)</string>\n</resources>')
+              sp.write_text(s)
           PYEOF
           mkdir -p android/app/src/main/java/com/sarbojeet/nyxai
           mkdir -p android/app/src/main/res/xml
           cp native-android/NyxAgentAccessibilityService.java android/app/src/main/java/com/sarbojeet/nyxai/
           cp native-android/nyx_accessibility_config.xml android/app/src/main/res/xml/
-          python3 - << 'PYEOF'
-          from pathlib import Path
-          sp = Path("android/app/src/main/res/values/strings.xml")
-          s = sp.read_text()
-          if "nyx_agent_service_desc" not in s:
-              s = s.replace("</resources>", '    <string name="nyx_agent_service_desc">Nyx AI Smart Agent (Runs only with your permission)</string>
-</resources>')
-              sp.write_text(s)
-          PYEOF
 
       - name: Build Debug APK
         run: |
@@ -85,3 +66,4 @@ jobs:
         with:
           name: Nyx-AI-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          
