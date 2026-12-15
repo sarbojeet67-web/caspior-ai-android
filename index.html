@@ -1257,6 +1257,84 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
       }
     }
 
+    async function prefetchGeminiTTS(text, mood, personaKey) {
+      if (!state.voiceOn || !hasGeminiAuth() || Date.now() < (window._nyxTtsCooldownUntil || 0)) return null;
+      const voiceSet = VOICES[personaKey] || VOICES.lyra;
+      const baseCfg = voiceSet[mood] || voiceSet.neutral;
+      const customVoice = state.voiceOverride[personaKey];
+      const cfg = customVoice ? { voice: customVoice, style: baseCfg.style } : baseCfg;
+      for (const ttsModel of TTS_MODELS) {
+        try {
+          const res = await fetchGeminiModel(ttsModel, {
+            contents: [{ parts: [{ text: `Speak in ${cfg.style} (${detectTextLang(text) === "bn-IN" ? "natural Bengali/Banglish" : (detectTextLang(text) === "hi-IN" ? "natural Hinglish" : "natural Indian English")}): ${text.replace(/[*#_`]/g, "")}` }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.voice } } }
+            }
+          });
+          if (res.status === 429 || res.status === 403 || res.status === 404) {
+            window._nyxTtsCooldownUntil = Date.now() + 5 * 60 * 1000;
+            return null;
+          }
+          const data = await res.json().catch(() => ({}));
+          const audioPart = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+          if (res.ok && audioPart) return pcmBase64ToWavBuffer(audioPart.inlineData.data, 24000);
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    async function playPrefetchedAndWait(wavBuf, text, mood, showCaption) {
+      if (!state.voiceOn) {
+        if (showCaption) startCaptionTypewriter(text);
+        await new Promise(r => setTimeout(r, 700));
+        return;
+      }
+      if (!wavBuf) {
+        await speakSyncedAndWait(text, mood, showCaption);
+        return;
+      }
+      stopAllAudio();
+      if (audioCtx) {
+        try {
+          if (audioCtx.state === 'suspended') await audioCtx.resume();
+          if (audioCtx.state === 'running') {
+            const decoded = await audioCtx.decodeAudioData(wavBuf.slice(0));
+            const src = audioCtx.createBufferSource();
+            src.buffer = decoded;
+            if (speakerAnalyser) {
+              src.connect(speakerAnalyser);
+              speakerAnalyser.connect(audioCtx.destination);
+            } else {
+              src.connect(audioCtx.destination);
+            }
+            currentSource = src;
+            await new Promise(resolve => {
+              let done = false;
+              const finish = () => { if (!done) { done = true; speechWaveActive = false; setSpeakingGlow(false); if (currentSource === src) currentSource = null; resolve(); } };
+              src.onended = finish;
+              speechWaveActive = true;
+              setSpeakingGlow(true);
+              if (showCaption) startCaptionTypewriter(text);
+              src.start(0);
+              setTimeout(finish, Math.min(22000, Math.max(2500, text.length * 95)));
+            });
+            return;
+          }
+        } catch (_) {}
+      }
+      const wavUrl = URL.createObjectURL(new Blob([wavBuf], { type: 'audio/wav' }));
+      currentAudio = new Audio(wavUrl);
+      await new Promise(resolve => {
+        let done = false;
+        const finish = () => { if (!done) { done = true; speechWaveActive = false; setSpeakingGlow(false); resolve(); } };
+        currentAudio.onplay = () => { speechWaveActive = true; setSpeakingGlow(true); if (showCaption) startCaptionTypewriter(text); };
+        currentAudio.onended = finish;
+        currentAudio.play().catch(finish);
+        setTimeout(finish, Math.min(22000, Math.max(2500, text.length * 95)));
+      });
+    }
+
     async function speakSyncedAndWait(text, mood, showCaption) {
       await speakSynced(text, mood, showCaption);
       if (!state.voiceOn) {
@@ -1306,12 +1384,13 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
         const inp = document.getElementById('chat-input');
         if (inp) {
           inp.value = msg;
+          inp.focus();
           setTimeout(() => {
             inp.value = '';
-            handleSendMessage(msg, false);
-          }, 90);
+            askActivePersona(msg, false);
+          }, 110);
         } else {
-          handleSendMessage(msg, false);
+          askActivePersona(msg, false);
         }
       };
       const chips = [
@@ -1785,78 +1864,74 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
       if (pureSummon) {
         const jGreet = 'Hey Sarbojeet! Main Nyx, kaise ho?';
         const lGreet = 'Aur main Lyra! Sab badhiya Sarbojeet? Batao aaj kis baare mein baat karein?';
+        const jAudioP = prefetchGeminiTTS(jGreet, 'smile', 'jarvis');
+        const lAudioP = prefetchGeminiTTS(lGreet, 'smile', 'lyra');
         state.dualSpeaker = 'jarvis';
         state.activePersona = 'jarvis';
         setMood('smile', 'jarvis');
-        await speakSyncedAndWait(jGreet, 'smile', false);
+        await playPrefetchedAndWait(await jAudioP, jGreet, 'smile', false);
 
         state.dualSpeaker = 'lyra';
         state.activePersona = 'lyra';
         setMood('smile', 'lyra');
-        await speakSyncedAndWait(lGreet, 'smile', false);
+        await playPrefetchedAndWait(await lAudioP, lGreet, 'smile', false);
         state.dualSpeaker = null;
         return;
       }
 
       try {
-        // Turn 1: Jarvis (Logic & Strategy)
-        state.dualSpeaker = 'jarvis';
-        state.activePersona = 'jarvis';
-        const jRaw = await callGeminiQuick(
+        const langLabel = state.preferredLang === 'banglish' ? 'Banglish' : (state.preferredLang === 'english' ? 'English' : 'Hinglish');
+        const scriptRaw = await callGeminiQuick(
           'jarvis',
           cleanInput,
-          `LIVE DEBATE MODE (Voice Only): ${getLanguageRuleText()} Give your crisp 2-3 line logical, strategic, risk-focused take to Sarbojeet in ${state.preferredLang === 'banglish' ? 'Banglish' : (state.preferredLang === 'english' ? 'English' : 'Hinglish')} (Roman script). End with [MOOD:smile|laugh|angry|sad|neutral].`
+          `LIVE PHONE-CALL DEBATE MODE (Voice Only): ${getLanguageRuleText()}
+Write a fast, natural conference-call dialogue between Nyx (Sarbojeet's sharp strategist) and Lyra (Sarbojeet's caring best friend) reacting to Sarbojeet's input in ${langLabel} (Roman script).
+Keep each turn super crisp (1-2 short spoken sentences max, like real people on a call!).
+Output ONLY in this exact format:
+[NYX|smile|laugh|angry|sad|neutral] Nyx's 1-2 short spoken sentences.
+[LYRA|smile|laugh|angry|sad|neutral] Lyra's 1-2 short spoken sentences (politely counters/filters Nyx if risky/harsh, or adds warm practical advice).
+(Optional 3rd line ONLY if Lyra disagreed:)
+[NYX_COUNTER|wink|smile|angry|neutral] Nyx's quick 1-sentence counter.`
         );
-        let jMood = 'smile';
-        const jm = jRaw.match(/\[MOOD:(smile|laugh|sad|angry|wink|neutral)\]/i);
-        let jText = jRaw;
-        if (jm) { jMood = jm[1].toLowerCase(); jText = jText.replace(jm[0], '').trim(); }
-        jText = jText.replace(/\[(SAVE_MEM|CHAT_TITLE|SET_VOICE|SAVE_SHEET|EMAIL_DRAFT|SET_THEME|AGENT_PLAN)[^\]]*\]/gi, '').trim();
 
-        setMood(jMood, 'jarvis');
-        state.voiceContext.push(`Nyx (Debate): ${jText}`);
-        await speakSyncedAndWait(jText, jMood, false);
-        await new Promise(r => setTimeout(r, 180));
+        const parseTurn = (tag) => {
+          const m = scriptRaw.match(new RegExp(`\\[${tag}\\|([a-z]+)\\]\\s*([^\\n\\[]+)`, 'i'));
+          if (!m) return null;
+          const text = m[2].replace(/\[(SAVE_MEM|CHAT_TITLE|SET_VOICE|SAVE_SHEET|EMAIL_DRAFT|SET_THEME|AGENT_PLAN)[^\]]*\]/gi, '').trim();
+          return text ? { mood: m[1].toLowerCase(), text } : null;
+        };
 
-        // Turn 2: Lyra (Best-Friend Filter — rejects Jarvis if harsh/risky/wrong for Sanju)
-        state.dualSpeaker = 'lyra';
-        state.activePersona = 'lyra';
-        const lRaw = await callGeminiQuick(
-          'lyra',
-          `Sanju asked: "${cleanInput}"\nNyx just replied: "${jText}"`,
-          `LIVE DEBATE MODE (Voice Only): ${getLanguageRuleText()} Tu Sarbojeet ki best friend hai. Agar Nyx ki baat harsh, risky, ya galat lage, toh politely reject/counter kar aur best friend ke naate sabse safe aur best advice de. Nahi toh apna warm practical point add kar. 2-3 crisp lines in ${state.preferredLang === 'banglish' ? 'Banglish' : (state.preferredLang === 'english' ? 'English' : 'Hinglish')} (Roman script). End with [MOOD:smile|laugh|sad|angry|wink|neutral].`
-        );
-        let lMood = 'smile';
-        const lm = lRaw.match(/\[MOOD:(smile|laugh|sad|angry|wink|neutral)\]/i);
-        let lText = lRaw;
-        if (lm) { lMood = lm[1].toLowerCase(); lText = lText.replace(lm[0], '').trim(); }
-        lText = lText.replace(/\[(SAVE_MEM|CHAT_TITLE|SET_VOICE|SAVE_SHEET|EMAIL_DRAFT|SET_THEME|AGENT_PLAN)[^\]]*\]/gi, '').trim();
+        const t1 = parseTurn('NYX') || { mood: 'smile', text: scriptRaw.replace(/\[[^\]]*\]/g, '').trim().slice(0, 220) };
+        const t2 = parseTurn('LYRA');
+        const t3 = parseTurn('NYX_COUNTER');
 
-        setMood(lMood, 'lyra');
-        state.voiceContext.push(`Lyra (Debate): ${lText}`);
-        await speakSyncedAndWait(lText, lMood, false);
-        await new Promise(r => setTimeout(r, 180));
+        // Pre-fetch ALL voices in parallel so Turn 2 & Turn 3 start with 0ms gap!
+        const a1P = prefetchGeminiTTS(t1.text, t1.mood, 'jarvis');
+        const a2P = t2 ? prefetchGeminiTTS(t2.text, t2.mood, 'lyra') : null;
+        const a3P = t3 ? prefetchGeminiTTS(t3.text, t3.mood, 'jarvis') : null;
 
-        // Turn 3: If Lyra rejected or challenged Jarvis, Jarvis responds with his rejection/counter-thought
-        if (/\b(reject|ignore|side rakh|disagree|galat|mat kar|nahi|risky|bakwas|soch)\b/i.test(lText)) {
+        state.dualSpeaker = 'jarvis';
+        state.activePersona = 'jarvis';
+        setMood(t1.mood, 'jarvis');
+        state.voiceContext.push(`Nyx (Debate): ${t1.text}`);
+        await playPrefetchedAndWait(await a1P, t1.text, t1.mood, false);
+
+        if (t2) {
+          state.dualSpeaker = 'lyra';
+          state.activePersona = 'lyra';
+          setMood(t2.mood, 'lyra');
+          state.voiceContext.push(`Lyra (Debate): ${t2.text}`);
+          await playPrefetchedAndWait(await a2P, t2.text, t2.mood, false);
+        }
+
+        if (t3) {
           state.dualSpeaker = 'jarvis';
           state.activePersona = 'jarvis';
-          const jReRaw = await callGeminiQuick(
-            'jarvis',
-            `Sanju asked: "${cleanInput}"\nNyx said: "${jText}"\nLyra rejected/countered: "${lText}"`,
-            `LIVE DEBATE COUNTER (Voice Only): ${getLanguageRuleText()} Tum Nyx ho. Lyra ne tumhari baat reject/counter ki hai. Agar tumhe Lyra ki baat weak lage, toh politely par firmly apna logical counter-thought 1-2 lines me Sarbojeet ko ${state.preferredLang === 'banglish' ? 'Banglish' : (state.preferredLang === 'english' ? 'English' : 'Hinglish')} (Roman script) me do. End with [MOOD:smile|angry|wink|neutral].`
-          );
-          let jReMood = 'wink';
-          const jrm = jReRaw.match(/\[MOOD:(smile|laugh|sad|angry|wink|neutral)\]/i);
-          let jReText = jReRaw;
-          if (jrm) { jReMood = jrm[1].toLowerCase(); jReText = jReText.replace(jrm[0], '').trim(); }
-          jReText = jReText.replace(/\[(SAVE_MEM|CHAT_TITLE|SET_VOICE|SAVE_SHEET|EMAIL_DRAFT|SET_THEME|AGENT_PLAN)[^\]]*\]/gi, '').trim();
-          if (jReText) {
-            setMood(jReMood, 'jarvis');
-            state.voiceContext.push(`Nyx Counter: ${jReText}`);
-            await speakSyncedAndWait(jReText, jReMood, false);
-          }
+          setMood(t3.mood, 'jarvis');
+          state.voiceContext.push(`Nyx Counter: ${t3.text}`);
+          await playPrefetchedAndWait(await a3P, t3.text, t3.mood, false);
         }
+
         saveLocal();
         state.dualSpeaker = null;
       } catch (err) {
