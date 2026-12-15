@@ -1,0 +1,11 @@
+{
+  "appId": "com.sarbojeet.nyxai",
+  "appName": "Nyx AI",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

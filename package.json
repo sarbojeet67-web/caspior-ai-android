@@ -1,0 +1,16 @@
+{
+  "name": "nyx-ai-android",
+  "version": "1.0.0",
+  "description": "Nyx AI Mobile-First Dual Companion & Android Agent",
+  "private": true,
+  "scripts": {
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2"
+  }
+}
