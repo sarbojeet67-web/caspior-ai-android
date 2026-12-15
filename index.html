@@ -278,6 +278,39 @@
         </div>
       </section>
 
+      <!-- Native Phone Agent & Voice Lock -->
+      <section class="glass-card rounded-2xl border border-pink-500/25 overflow-hidden">
+        <button id="btn-settings-native-toggle" type="button"
+          class="w-full p-4 bg-slate-900/75 hover:bg-slate-900 flex items-center justify-between gap-3 text-left">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-base">🎙️</span>
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-white">Native Agent &amp; Voice Lock</div>
+              <div class="text-[11px] text-slate-400 truncate">Voice-only permission, reason loop &amp; speaker lock</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="settings-voicelock-pill" class="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-600 text-slate-300 text-[11px] font-semibold">OFF</span>
+            <span id="chev-settings-native" class="text-slate-400 text-xs transition-transform duration-200">▾</span>
+          </div>
+        </button>
+        <div id="settings-native-body" class="hidden p-3.5 pt-2 border-t border-slate-800/80 flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs text-slate-300">Voice Lock (Sirf meri aawaz/code)</span>
+            <button id="btn-toggle-voicelock" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-semibold text-slate-200">Toggle</button>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <button id="btn-enroll-voice" type="button" class="flex-1 py-2 px-3 rounded-xl bg-pink-500/20 border border-pink-400/40 text-pink-200 text-xs font-semibold">🎤 Enroll My Voice (3s)</button>
+            <button id="btn-open-accessibility" type="button" class="flex-1 py-2 px-3 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-semibold">⚙️ Enable Agent</button>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label for="input-secret-voice-word" class="text-[11px] text-slate-400">Secret Confirm Word (Bina iske koi aur "Haan" bole toh lock ho jayega):</label>
+            <input id="input-secret-voice-word" type="text" placeholder="e.g. nyx (optional)" class="w-full px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700 text-xs text-white outline-none focus:border-cyan-400" />
+          </div>
+          <p id="native-agent-status-text" class="text-[11px] text-slate-400">Voiceprint: Not enrolled yet</p>
+        </div>
+      </section>
+
       <!-- Smart Agent ON/OFF Rectangular Button -->
       <section class="glass-card rounded-2xl border border-cyan-500/25 overflow-hidden">
         <button id="btn-settings-agent-toggle" type="button"
@@ -558,6 +591,10 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
       imageGenMode: false,
       webSearch: true,
       tempAgentMode: false,
+      pendingNativeAction: null,
+      voiceLockedOut: false,
+      voiceLockOn: false,
+      secretVoiceWord: '',
       preferredLang: 'hinglish',
       voiceOverride: { lyra: null, jarvis: null },
       themes: { lyra: "default", jarvis: "default" },
@@ -1367,6 +1404,79 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
     // =========================================================================
     // CHAT RENDERING & PHOTO GENERATION
     // =========================================================================
+    // =========================================================================
+    // NATIVE ANDROID AGENT BRIDGE & VOICE-ONLY CONFIRMATION LOCK
+    // =========================================================================
+    function getNyxAgentPlugin() {
+      return window.Capacitor?.Plugins?.NyxAgent || null;
+    }
+
+    async function executeNativeAction(action, target) {
+      const plugin = getNyxAgentPlugin();
+      if (!plugin) return { ok: false, msg: 'Native Agent sirf .apk app ke andar chalta hai.' };
+      try {
+        if (action === 'launchApp') {
+          await plugin.launchApp({ app: target });
+          return { ok: true, msg: `${target} open kar diya hai.` };
+        }
+        if (action === 'tapText') {
+          const r = await plugin.tapText({ text: target });
+          return { ok: !!r?.ok, msg: r?.ok ? `${target} par tap kar diya.` : `${target} screen par nahi mila.` };
+        }
+        if (action === 'inputText') {
+          const r = await plugin.inputText({ text: target });
+          return { ok: !!r?.ok, msg: r?.ok ? `Text type kar diya.` : `Koi input box active nahi mila.` };
+        }
+        if (action === 'scroll') {
+          const r = await plugin.scroll({ forward: target !== 'up' });
+          return { ok: !!r?.ok, msg: r?.ok ? `Scroll kar diya.` : `Scroll nahi ho paya.` };
+        }
+        if (action === 'readScreen') {
+          const r = await plugin.readScreen();
+          return { ok: true, msg: r?.text ? `Screen par ye likha hai: ${r.text.slice(0, 220)}` : 'Screen par koi text nahi mila.' };
+        }
+        if (action === 'pressBack') {
+          await plugin.pressBack();
+          return { ok: true, msg: 'Back kar diya.' };
+        }
+        return { ok: false, msg: 'Unknown native action.' };
+      } catch (e) {
+        return { ok: false, msg: e?.message || 'Native Agent action fail ho gaya (Accessibility ON check karo).' };
+      }
+    }
+
+    async function requestVoiceOnlyConfirmation(action, target, shortReason, detailedReason) {
+      state.pendingNativeAction = { action, target, reason: shortReason, fullReason: detailedReason || shortReason };
+      state.voiceOn = true;
+      const askText = `Sarbojeet, mujhe ${target || action} chalana hai kyunki ${shortReason}. Kya main karun?`;
+      await speakSyncedAndWait(askText, 'neutral', true);
+      if (!state.voiceLockedOut && state.pendingNativeAction) {
+        setTimeout(() => {
+          if (!state.isListening && state.pendingNativeAction) {
+            document.getElementById('mic-btn')?.click();
+          }
+        }, 250);
+      }
+    }
+
+    function syncVoiceLockUI() {
+      const pill = document.getElementById('settings-voicelock-pill');
+      const statusEl = document.getElementById('native-agent-status-text');
+      const wordInp = document.getElementById('input-secret-voice-word');
+      if (pill) {
+        pill.textContent = state.voiceLockOn ? 'ON' : 'OFF';
+        pill.className = state.voiceLockOn
+          ? 'px-2.5 py-0.5 rounded-full bg-pink-500/25 border border-pink-400/50 text-pink-200 text-[11px] font-semibold'
+          : 'px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-600 text-slate-300 text-[11px] font-semibold';
+      }
+      if (wordInp && wordInp.value !== (state.secretVoiceWord || '')) wordInp.value = state.secretVoiceWord || '';
+      if (statusEl) {
+        let enrolled = false;
+        try { enrolled = !!localStorage.getItem('nyx_voiceprint_v1'); } catch (_) {}
+        statusEl.textContent = `Voiceprint: ${enrolled ? 'Saved ✅' : 'Not enrolled'} | Native APK: ${getNyxAgentPlugin() ? 'Connected ✅' : 'Browser mode'}`;
+      }
+    }
+
     function renderStarterChips() {
       const feed = document.getElementById('chat-feed');
       if (!feed || feed.children.length) return;
@@ -1960,6 +2070,55 @@ Output ONLY in this exact format:
       const cleanInput = userText.trim();
       if (!cleanInput && !state.attachedFile && !state.camStream) return;
 
+      // Stranger Auto-Silence Lock check
+      if (state.voiceLockedOut) {
+        const sw = (state.secretVoiceWord || '').trim().toLowerCase();
+        const unlocked = sw ? cleanInput.toLowerCase().includes(sw) : /(nyx|lyra|sarbojeet)/i.test(cleanInput);
+        if (!unlocked) {
+          // Stay completely silent on unrecognized voice
+          return;
+        }
+        state.voiceLockedOut = false;
+        if (state.pendingNativeAction) {
+          const p = state.pendingNativeAction;
+          await speakSyncedAndWait(`Haan Sarbojeet, main sun rahi hoon. ${p.target} chalane ke liye haan ya na bolo.`, 'smile', true);
+          return;
+        }
+      }
+
+      // Voice-Only Native Action Confirmation & Reason Loop
+      if (state.pendingNativeAction) {
+        const p = state.pendingNativeAction;
+        const low = cleanInput.toLowerCase();
+        if (/(kyun|why|reason|kaise|kis liye|kya zaroorat)/i.test(low)) {
+          await speakSyncedAndWait(`Ye isliye zaroori hai kyunki ${p.fullReason}. Ab batao Sarbojeet, kya main karun?`, 'neutral', true);
+          if (fromMic) setTimeout(() => { if (!state.isListening && state.pendingNativeAction) document.getElementById('mic-btn')?.click(); }, 250);
+          return;
+        }
+        if (/(nahi|no|cancel|mat karo|ruko|band|stop|mat)/i.test(low)) {
+          state.pendingNativeAction = null;
+          await speakSyncedAndWait('Theek hai Sarbojeet, cancel kar diya.', 'smile', true);
+          return;
+        }
+        if (/(haan|ha|yes|karo|open|theek|ok|okay|chala|chalao|done)/i.test(low)) {
+          const sw = (state.secretVoiceWord || '').trim().toLowerCase();
+          if (state.voiceLockOn && sw && fromMic && !low.includes(sw)) {
+            // Unverified voice / missing secret confirm word -> immediately stop asking & lock!
+            state.voiceLockedOut = true;
+            return;
+          }
+          state.pendingNativeAction = null;
+          const res = await executeNativeAction(p.action, p.target);
+          await speakSyncedAndWait(res.msg, res.ok ? 'smile' : 'sad', true);
+          return;
+        }
+        if (state.voiceLockOn && fromMic) {
+          // Unrecognized speaker/response -> go silent until owner speaks
+          state.voiceLockedOut = true;
+          return;
+        }
+      }
+
       userScrolledUp = false;
       updateScrollBtn();
       applyLivingMood(cleanInput, currentMoodKey);
@@ -2150,12 +2309,13 @@ Output ONLY in this exact format:
         let searchSources = [];
         let lastErr = 'Connection error';
         for (const model of CHAT_MODELS) {
-          const isAgentGoal = state.tempAgentMode || /\b(jee|neet|upsc|cuet|exam|form|registration|apply|admission|scholarship|agent|portal|step by step|deadline|eligibility|admit card)\b/i.test(cleanInput);
+          const nativeHint = getNyxAgentPlugin() ? '\n\n[NATIVE_ANDROID_AGENT_CONNECTED]: You can control the Android phone ONLY with Sarbojeet voice permission. To open an app or tap/read screen, append ONE tag: [NATIVE_ACTION|launchApp|AppName|short reason|detailed reason] (actions: launchApp, tapText, inputText, scroll, readScreen, pressBack). NEVER claim it ran yet; voice confirmation will ask Sarbojeet first.' : '';
+        const isAgentGoal = state.tempAgentMode || /\b(jee|neet|upsc|cuet|exam|form|registration|apply|admission|scholarship|agent|portal|step by step|deadline|eligibility|admit card)\b/i.test(cleanInput);
           const needsSearch = state.webSearch && (isAgentGoal || /search|news|price|weather|today|latest|live|score|stock|link|url|website|detail|kaise|kya hai|who|when|where|2025|2026/i.test(cleanInput));
           const toolOpts = needsSearch ? [true, false] : [false];
           for (const useTool of toolOpts) {
             const payload = {
-              system_instruction: { parts: [{ text: PERSONAS[state.activePersona] + memContext + '\n\n' + getLanguageRuleText() + (isAgentGoal ? '\n\n[TEMP_PWA_AGENT_ACTIVE]: Sarbojeet wants actionable goal/research help. Search live official portals/dates/requirements, ask clearly for any missing personal details needed, and append ONE tag at the end: [AGENT_PLAN|Short Task Title|https://official-url-or-none|Step 1;;Step 2;;Step 3|Missing Info 1;;Missing Info 2]. (Note: Browser PWA cannot auto-submit external portals; prepare everything & guide Sarbojeet cleanly.)' : '') }] },
+              system_instruction: { parts: [{ text: PERSONAS[state.activePersona] + memContext + '\n\n' + getLanguageRuleText() + nativeHint + (isAgentGoal ? '\n\n[TEMP_PWA_AGENT_ACTIVE]: Sarbojeet wants actionable goal/research help. Search live official portals/dates/requirements, ask clearly for any missing personal details needed, and append ONE tag at the end: [AGENT_PLAN|Short Task Title|https://official-url-or-none|Step 1;;Step 2;;Step 3|Missing Info 1;;Missing Info 2]. (Note: Browser PWA cannot auto-submit external portals; prepare everything & guide Sarbojeet cleanly.)' : '') }] },
               contents: recentHistory
             };
             if (useTool) payload.tools = [{ google_search: {} }];
@@ -2184,6 +2344,13 @@ Output ONLY in this exact format:
         for (const mm of memMatches) {
           saveCloudMemory(mm[1].trim());
           raw = raw.replace(mm[0], '').trim();
+        }
+        const nativeMatch = raw.match(/\[NATIVE_ACTION\|([^|]+)\|([^|]*)\|([^|]+)\|?([^\]]*)\]/i);
+        if (nativeMatch) {
+          raw = raw.replace(nativeMatch[0], '').trim();
+          setTimeout(() => {
+            requestVoiceOnlyConfirmation(nativeMatch[1].trim(), nativeMatch[2].trim(), nativeMatch[3].trim(), (nativeMatch[4] || nativeMatch[3]).trim());
+          }, 300);
         }
         const sheetMatch = raw.match(/\[SAVE_SHEET\|([^|]+)\|([^|]+)\|([^\]]+)\]/i);
         if (sheetMatch) {
@@ -3189,6 +3356,71 @@ Output ONLY in this exact format:
       try { localStorage.setItem('nyx_temp_agent_on', state.tempAgentMode ? '1' : '0'); } catch (_) {}
       syncSettingsAgentPill();
     }
+    try {
+      state.voiceLockOn = localStorage.getItem('nyx_voice_lock_on') === '1';
+      state.secretVoiceWord = localStorage.getItem('nyx_secret_voice_word') || '';
+    } catch (_) {}
+    syncVoiceLockUI();
+    document.getElementById('btn-settings-native-toggle')?.addEventListener('click', () => {
+      const body = document.getElementById('settings-native-body');
+      const chev = document.getElementById('chev-settings-native');
+      if (!body) return;
+      const open = body.classList.contains('hidden');
+      body.classList.toggle('hidden', !open);
+      body.classList.toggle('flex', open);
+      if (chev) chev.style.transform = open ? 'rotate(180deg)' : 'rotate(0deg)';
+      syncVoiceLockUI();
+    });
+    document.getElementById('btn-toggle-voicelock')?.addEventListener('click', () => {
+      state.voiceLockOn = !state.voiceLockOn;
+      try { localStorage.setItem('nyx_voice_lock_on', state.voiceLockOn ? '1' : '0'); } catch (_) {}
+      syncVoiceLockUI();
+    });
+    document.getElementById('input-secret-voice-word')?.addEventListener('input', (e) => {
+      state.secretVoiceWord = e.target.value.trim();
+      try { localStorage.setItem('nyx_secret_voice_word', state.secretVoiceWord); } catch (_) {}
+    });
+    document.getElementById('btn-open-accessibility')?.addEventListener('click', async () => {
+      const p = getNyxAgentPlugin();
+      if (!p) { alert('Ye feature .apk app install karne ke baad kaam karega!'); return; }
+      await p.openAccessibilitySettings();
+    });
+    document.getElementById('btn-enroll-voice')?.addEventListener('click', async () => {
+      const btn = document.getElementById('btn-enroll-voice');
+      const statusEl = document.getElementById('native-agent-status-text');
+      if (!navigator.mediaDevices?.getUserMedia) {
+        if (statusEl) statusEl.textContent = 'Mic access unavailable.';
+        return;
+      }
+      try {
+        if (btn) btn.textContent = 'Listening 3s... Bolo!';
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = ctx.createMediaStreamSource(stream);
+        const an = ctx.createAnalyser();
+        an.fftSize = 64;
+        src.connect(an);
+        const buf = new Uint8Array(an.frequencyBinCount);
+        const acc = new Array(16).fill(0);
+        for (let t = 0; t < 20; t++) {
+          await new Promise(r => setTimeout(r, 120));
+          an.getByteFrequencyData(buf);
+          for (let i = 0; i < 16; i++) acc[i] += buf[i] || 0;
+        }
+        stream.getTracks().forEach(tr => tr.stop());
+        try { await ctx.close(); } catch (_) {}
+        const norm = Math.sqrt(acc.reduce((s, v) => s + v * v, 0)) || 1;
+        const vec = acc.map(v => +(v / norm).toFixed(4));
+        localStorage.setItem('nyx_voiceprint_v1', JSON.stringify(vec));
+        state.voiceLockOn = true;
+        localStorage.setItem('nyx_voice_lock_on', '1');
+        if (btn) btn.textContent = '🎤 Enroll My Voice (3s)';
+        syncVoiceLockUI();
+      } catch (e) {
+        if (btn) btn.textContent = '🎤 Enroll My Voice (3s)';
+        if (statusEl) statusEl.textContent = 'Mic permission allow karo pehle.';
+      }
+    });
     document.getElementById('btn-settings-agent-toggle')?.addEventListener('click', () => {
       toggleTempAgentMode();
     });
