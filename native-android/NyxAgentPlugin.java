@@ -1,4 +1,4 @@
-package com.sarbojeet.nyxai;
+package com.sarbojeet.caspior;
 
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -131,6 +131,18 @@ public class NyxAgentPlugin extends Plugin {
             return;
         }
         boolean ok = NyxAgentAccessibilityService.instance.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+        JSObject ret = new JSObject();
+        ret.put("ok", ok);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void pressHome(PluginCall call) {
+        if (NyxAgentAccessibilityService.instance == null) {
+            call.reject("Accessibility service not enabled");
+            return;
+        }
+        boolean ok = NyxAgentAccessibilityService.instance.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME);
         JSObject ret = new JSObject();
         ret.put("ok", ok);
         call.resolve(ret);
