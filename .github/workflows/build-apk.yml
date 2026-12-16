@@ -70,7 +70,7 @@ jobs:
           perms = '    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />\n    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />\n    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />\n    <uses-permission android:name="android.permission.CALL_PHONE" />\n    <uses-permission android:name="android.permission.READ_CONTACTS" />'
           if "RECORD_AUDIO" not in m:
               m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', perms, 1)
-          svc = '        <service android:name="com.sarbojeet.caspior.CaspiorOverlayService" android:exported="false" android:foregroundServiceType="microphone" />\n        <service android:name="com.sarbojeet.caspior.NyxAgentAccessibilityService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/nyx_accessibility_config" /></service>\n    </application>'
+          svc = '        <service android:name="com.sarbojeet.caspior.CaspiorOverlayService" android:exported="false" android:foregroundServiceType="microphone" />\n        <service android:name="com.sarbojeet.caspior.CaspiorNotificationService" android:label="Caspior Smart Notification Whisper" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="true"><intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter></service>\n        <service android:name="com.sarbojeet.caspior.NyxAgentAccessibilityService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/nyx_accessibility_config" /></service>\n    </application>'
           if "<queries>" not in m:
               m = m.replace("<application", "<queries><intent><action android:name=\"android.intent.action.MAIN\" /><category android:name=\"android.intent.category.LAUNCHER\" /></intent></queries>\n    <application", 1)
           if "NyxAgentAccessibilityService" not in m:
@@ -92,6 +92,7 @@ jobs:
           cp native-android/NyxAgentAccessibilityService.java android/app/src/main/java/com/sarbojeet/caspior/
           cp native-android/NyxAgentPlugin.java android/app/src/main/java/com/sarbojeet/caspior/
           cp native-android/CaspiorOverlayService.java android/app/src/main/java/com/sarbojeet/caspior/
+          cp native-android/CaspiorNotificationService.java android/app/src/main/java/com/sarbojeet/caspior/
           cp native-android/nyx_accessibility_config.xml android/app/src/main/res/xml/
 
       - name: Build Debug APK
