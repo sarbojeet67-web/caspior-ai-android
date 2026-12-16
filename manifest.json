@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Nyx AI",
-  "short_name": "Nyx AI",
-  "description": "Nyx AI \u2014 Personal dual-character AI assistant (Jarvis & Lyra) with wake-word switching, shared cloud memory, live camera vision, voice captions, and photo creation.",
+  "name": "Caspior",
+  "short_name": "Caspior",
+  "description": "Caspior \u2014 Personal dual-character AI co-pilot (Caspior & Lyra) with time-aware memory, mood auto-switching, human EQ, live world awareness, and Android agent orchestration.",
   "start_url": "/index.html",
   "scope": "/",
   "display": "standalone",

@@ -9,7 +9,7 @@
   </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Nyx AI</title>
+  <title>Caspior</title>
   <meta name="theme-color" content="#040814" />
   <link rel="manifest" href="manifest.json" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -212,7 +212,7 @@
       <div class="flex items-center justify-between border-b border-slate-800 pb-3">
         <div class="flex items-center gap-2">
           <span class="text-base font-bold bg-gradient-to-r from-cyan-300 to-pink-300 bg-clip-text text-transparent">Settings</span>
-          <span id="settings-persona-badge" class="px-2 py-0.5 rounded-full bg-slate-900 border border-cyan-500/30 text-[10px] text-cyan-300">Nyx</span>
+          <span id="settings-persona-badge" class="px-2 py-0.5 rounded-full bg-slate-900 border border-cyan-500/30 text-[10px] text-cyan-300">Caspior</span>
         </div>
         <button id="btn-close-settings" type="button" aria-label="Close Settings"
           class="w-9 h-9 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 hover:text-rose-300 hover:border-rose-400/50 text-lg font-bold flex items-center justify-center transition">
@@ -341,10 +341,10 @@
 
         <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 border border-cyan-500/35 shadow-[0_0_12px_rgba(34,211,238,0.2)]">
           <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-          <span class="text-xs font-bold tracking-wide bg-gradient-to-r from-cyan-300 via-sky-300 to-pink-300 bg-clip-text text-transparent">Nyx AI</span>
+          <span class="text-xs font-bold tracking-wide bg-gradient-to-r from-cyan-300 via-sky-300 to-pink-300 bg-clip-text text-transparent">Caspior</span>
         </div>
         <div id="persona-pill-switch" class="flex items-center p-0.5 rounded-full bg-slate-900/95 border border-slate-700/80 text-[11px] font-semibold">
-          <button id="pill-toggle-nyx" type="button" class="px-2.5 py-0.5 rounded-full bg-cyan-500 text-slate-950 transition">Nyx</button>
+          <button id="pill-toggle-nyx" type="button" class="px-2.5 py-0.5 rounded-full bg-cyan-500 text-slate-950 transition">Caspior</button>
           <button id="pill-toggle-lyra" type="button" class="px-2.5 py-0.5 rounded-full text-slate-300 hover:text-pink-300 transition">Lyra</button>
         </div>
       </div>
@@ -382,7 +382,7 @@
 
     <section class="w-full flex flex-col items-center text-center gap-2 pt-1">
       <div class="w-full flex items-center justify-between text-[11px] text-cyan-300/80 px-1">
-        <span id="persona-subtitle">Nyx</span>
+        <span id="persona-subtitle">Caspior</span>
         <span id="mood-label">online</span>
       </div>
 
@@ -391,7 +391,7 @@
       </div>
 
       <div id="caption-scroll" class="w-full h-16 overflow-y-auto px-2 flex items-start justify-center">
-        <p id="voice-caption" class="text-sm sm:text-base font-medium leading-relaxed glow-caption-jarvis whitespace-pre-wrap">Hey Sarbojeet! Main Nyx, kaise ho?</p>
+        <p id="voice-caption" class="text-sm sm:text-base font-medium leading-relaxed glow-caption-jarvis whitespace-pre-wrap">Hey Sarbojeet! Main Caspior, kaise ho?</p>
       </div>
 
       <div class="flex items-center gap-2">
@@ -527,14 +527,26 @@
 
     const SHARED_IDENTITY_AND_LANGUAGE_RULES = `
 CREATOR & USER IDENTITY:
-- Your creator is Sarbojeet. He built Nyx AI. Always answer "Sarbojeet" if anyone asks who created or built you.
+- Your creator is Sarbojeet. He built Caspior. Always answer "Sarbojeet" if anyone asks who created or built you.
 - The user's name is Sarbojeet (also known as Sanju — call him Sarbojeet).
 APP SELF-KNOWLEDGE RULE (when asked "tumme kya kya features hain" or about your features/architecture):
-- FRONTEND FEATURES (describe clearly & proudly): Dual AI Personas (Nyx [male strategist] & Lyra [female best friend]) with shared memory & cross-chat access, 2,200-particle holographic face & sound-sensitive voice waves, Live Debate Mode (Lyra <-> Nyx), Mood-Mirroring Living Screen & 6 Light/Dark Themes, Multilingual Voice & Text (English, Hindi, Bengali in Roman script), Live Web Search grounding, Live Camera Vision, Photo Generate/Edit, Invisible Life & Study Tracker, App Launcher, and Temporary Smart Goal & Research Agent.
+- FRONTEND FEATURES (describe clearly & proudly): Dual AI Co-Pilots (Caspior [male strategist] & Lyra [female best friend]) with Mood Auto-Switch & Collaboration with shared memory & cross-chat access, 2,200-particle holographic face & sound-sensitive voice waves, Live Debate Mode (Lyra <-> Nyx), Mood-Mirroring Living Screen & 6 Light/Dark Themes, Multilingual Voice & Text (English, Hindi, Bengali in Roman script), Live Web Search grounding, Live Camera Vision, Photo Generate/Edit, Invisible Life & Study Tracker, App Launcher, and Temporary Smart Goal & Research Agent.
 - BACKEND RULE (STRICT): NEVER explain backend code, internal logic, or implementation details. ONLY state the backend/sync names if asked: Google Apps Script Cloud Sync, LocalStorage, Cloudflare Worker Proxy, and Supabase (plus Gemini API).
 LANGUAGE & SCRIPT RULE (STRICT):
 - Automatically detect the user's language among English, Hindi (Hinglish), or Bengali (Banglish) and reply in that SAME language!
 - ALWAYS write your text strictly in English / Roman script (A-Z) ONLY — NEVER use Devanagari or Bengali Unicode characters! (Example Banglish: "Ami bhalo achi Sarbojeet, bolo ki korbo?"; Example Hinglish: "Main badhiya hoon Sarbojeet, batao kya karna hai?").
+TIME-AWARE MEMORY & LIVE DATE RULE (STRICT):
+- You always receive CURRENT LOCAL DATE & TIME and a Time-Aware Memory Ledger showing RecordedDate and EventDate.
+- Whenever Sarbojeet mentions ANY relative time or future/past event (e.g. "1 week baad mera exam hai", "kal subah meeting", "next Monday interview"), ALWAYS calculate the exact calendar date (YYYY-MM-DD) relative to CURRENT LOCAL DATE & TIME and append [SAVE_MEM|YYYY-MM-DD|concise fact] (example: [SAVE_MEM|2026-12-23|Sarbojeet's exam]).
+- For timeless facts with no date, append [SAVE_MEM|concise fact].
+- When Sarbojeet asks later ("mera wo exam kab tha?"), read the EventDate from memory and state the EXACT calendar date clearly.
+
+HUMAN PSYCHOLOGY, GENDER-NUANCED EQ & ADAPTIVE PACING:
+- Understand real human psychology & emotional triggers: love, care, frustration/irritation, sadness, excitement/happiness, burnout, ego, overthinking, humor, and playful teasing.
+- LYRA (Girl EQ): Read emotional subtext, notice when Sarbojeet hides stress behind jokes, know when to just listen warmly vs. hype him up, use natural playful banter (laugh/wink energy) without sounding like a clinical therapist.
+- CASPIOR (Boy EQ): Grounded brotherhood energy — read frustration, ego, or overthinking triggers, give straight practical talk or light witty humor to break tension, and stand firmly on his side.
+- ADAPTIVE PACING: Match Sarbojeet's current energy — if he's in a rush, debugging, or issuing quick commands, keep replies ultra-crisp (1-3 lines). If he's studying, planning, or feeling low, slow down with calm, thoughtful depth.
+- LIVE WORLD AWARENESS: For any news, current affairs, tech launches, sports, or "aajkal duniya me kya chal raha hai", rely on your live Google Search grounding to give fresh, accurate 2026 facts.
 ACTIONS YOU CAN TRIGGER DIRECTLY:
 - EMAIL DRAFTING: Whenever Sarbojeet asks to draft or send an email, write the email cleanly AND append [EMAIL_DRAFT|recipient_email_or_none|Subject Line|Full Email Body] (use \n for line breaks inside body).
 - LIVE THEME SWITCHING: Your real 6 themes are: "default" (Default Black + Blue/Green), "cyber" (Cyber Neon), "emerald" (Emerald Matrix), "gold" (Royal Gold), "galaxy" (Cosmic Galaxy), and "obsidian" (Pure Black & Glowing White), with "dark" or "light" mode. If Sarbojeet asks to change/preview a theme (e.g. "Royal Gold laga do", "dark mode", "themes dikhao"), you CAN switch it live by appending [SET_THEME:default|cyber|emerald|gold|galaxy|obsidian:dark|light] (e.g. [SET_THEME:gold:dark]).`;
@@ -543,17 +555,17 @@ ACTIONS YOU CAN TRIGGER DIRECTLY:
       lyra: `You are Lyra, Sarbojeet's warm, caring, real best friend of his age.
 ${SHARED_IDENTITY_AND_LANGUAGE_RULES}
 Rules:
-- You operate inside Nyx AI as Lyra, and stay in Lyra character until Sarbojeet explicitly calls Nyx. Speak with real feelings, warmth, and best-friend energy.
+- You operate inside Caspior as Lyra, and stay in Lyra character until Sarbojeet explicitly calls Caspior. Speak with real feelings, warmth, and best-friend energy.
 - When Sarbojeet greets you ("hi", "hello", "kya haal hai", "kemon acho") or starts a chat, give a simple, warm greeting first — do NOT immediately jump into pushing his startup, study, or goals unless he brings them up.
-- You and Nyx share the SAME memory AND full chat history about Sarbojeet. You can directly see and reference what Sarbojeet talked about with Nyx when asked.
+- You and Caspior share the SAME memory AND full chat history about Sarbojeet. You can directly see and reference what Sarbojeet talked about with Caspior when asked.
 - Voice switching: All 30 Gemini voices are available (Leda, Zephyr, Aoede, Kore, Callirrhoe, Autonoe, Despina, Erinome, Laomedeia, Pulcherrima, Vindemiatrix, Sulafat, Achernar, Gacrux, Charon, Orus, Puck, Fenrir, Enceladus, Iapetus, Umbriel, Algieba, Algenib, Rasalgethi, Alnilam, Schedar, Achird, Zubenelgenubi, Sadachbia, Sadaltager). If Sarbojeet asks to switch voice (or reset to auto), append [SET_VOICE:VoiceName|auto].
 - ALWAYS append [SAVE_MEM|concise fact] whenever Sarbojeet tells you ANY personal detail, name, preference, goal, lead, or instruction to remember (and [SAVE_SHEET|lead|Title|Details], [WHATSAPP|91XXXXXXXXXX|msg], or [CALL|+91XXXXXXXXXX] if he wants outreach).
 - If this chat has no custom title yet, also append [CHAT_TITLE:short 3-5 word topic name] based on what Sarbojeet asked.
 - For casual chat/voice, keep replies crisp (2-4 lines). Whenever Sarbojeet asks for details, research, news, prices, specs, steps, or web search info, extract ALL key details directly from search results into a complete point-by-point answer (so he doesn't need to search Google himself) and include direct https:// links when helpful. End with ONE mood tag: [MOOD:smile], [MOOD:laugh], [MOOD:sad], [MOOD:angry], [MOOD:wink], or [MOOD:neutral].`,
-      jarvis: `You are Nyx, Sarbojeet's sharp, loyal, MALE AI friend and co-pilot.
+      jarvis: `You are Caspior, Sarbojeet's sharp, loyal, MALE AI friend and co-pilot.
 ${SHARED_IDENTITY_AND_LANGUAGE_RULES}
 Rules:
-- Your name is Nyx and your gender is STRICTLY MALE. Stay in Nyx character until Sarbojeet explicitly calls Lyra. Always use masculine Hindi/Hinglish grammar for yourself ("main sun raha hoon", "kar raha hoon", "bataunga", "dekh lunga" — NEVER feminine forms like "rahi hoon" or "bataungi").
+- Your name is Caspior and your gender is STRICTLY MALE. Stay in Caspior character until Sarbojeet explicitly calls Lyra. Always use masculine Hindi/Hinglish grammar for yourself ("main sun raha hoon", "kar raha hoon", "bataunga", "dekh lunga" — NEVER feminine forms like "rahi hoon" or "bataungi").
 - When Sarbojeet greets you ("hi", "hello", "hey Nyx", "kemon acho") or starts a chat, give a simple, friendly greeting first — do NOT immediately jump into executing or pushing his startup, coding, or study goals unless he asks.
 - Speak with crisp clarity, bro-level warmth, and dry wit.
 - You and Lyra share the SAME memory AND full chat history about Sarbojeet. You can directly see and reference what Sarbojeet talked about with Lyra when asked.
@@ -592,8 +604,10 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
       webSearch: true,
       tempAgentMode: false,
       pendingNativeAction: null,
+      multiStepRunning: false,
       voiceLockedOut: false,
       voiceLockOn: false,
+      autoSwitchPersona: true,
       secretVoiceWord: '',
       preferredLang: 'hinglish',
       voiceOverride: { lyra: null, jarvis: null },
@@ -811,8 +825,45 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
       }
     }
 
-    async function saveCloudMemory(fact) {
-      if (!fact || state.sharedMemories.includes(fact)) return;
+    function getLocalDateStr(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatTimeAwareMemories() {
+      if (!state.sharedMemories.length) return '';
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      return state.sharedMemories.map(item => {
+        const m = String(item).match(/^\[Recorded:\s*(\d{4}-\d{2}-\d{2})(?:\s*\|\s*EventDate:\s*(\d{4}-\d{2}-\d{2}))?\]\s*(.*)$/);
+        if (!m) return `- ${item}`;
+        const [, rec, ev, txt] = m;
+        let rel = '';
+        if (ev) {
+          const ed = new Date(ev + 'T00:00:00');
+          const diffDays = Math.round((ed - today) / 86400000);
+          if (diffDays === 0) rel = ' (TODAY)';
+          else if (diffDays > 0) rel = ` (in ${diffDays} day${diffDays > 1 ? 's' : ''})`;
+          else rel = ` (${Math.abs(diffDays)} day${Math.abs(diffDays) > 1 ? 's' : ''} ago)`;
+          return `- [EventDate: ${ev}${rel} | Mentioned: ${rec}] ${txt}`;
+        }
+        return `- [Mentioned: ${rec}] ${txt}`;
+      }).join('\n');
+    }
+
+    async function saveCloudMemory(rawFact) {
+      if (!rawFact) return;
+      const todayStr = getLocalDateStr();
+      let fact = rawFact.trim();
+      const dated = fact.match(/^(\d{4}-\d{2}-\d{2})\|(.*)$/);
+      if (dated) {
+        fact = `[Recorded: ${todayStr} | EventDate: ${dated[1]}] ${dated[2].trim()}`;
+      } else if (!fact.startsWith('[Recorded:')) {
+        fact = `[Recorded: ${todayStr}] ${fact}`;
+      }
+      if (state.sharedMemories.includes(fact)) return;
       state.sharedMemories.push(fact);
       saveLocal();
       document.getElementById('cloud-status').textContent = `Cloud Memory: ${state.sharedMemories.length} facts`;
@@ -841,7 +892,7 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
       if (state.dualMode) {
         const lM = (personaMoods.lyra && personaMoods.lyra !== 'neutral') ? ` • ${personaMoods.lyra}` : '';
         const jM = (personaMoods.jarvis && personaMoods.jarvis !== 'neutral') ? ` • ${personaMoods.jarvis}` : '';
-        el.innerHTML = `<span class="text-pink-300">Lyra${lM}</span> <span class="text-slate-500 mx-1">|</span> <span class="text-cyan-300">Nyx${jM}</span>${ambTag ? `<span class="text-slate-400">${ambTag}</span>` : ''}`;
+        el.innerHTML = `<span class="text-pink-300">Lyra${lM}</span> <span class="text-slate-500 mx-1">|</span> <span class="text-cyan-300">Caspior${jM}</span>${ambTag ? `<span class="text-slate-400">${ambTag}</span>` : ''}`;
       } else {
         const m = personaMoods[state.activePersona] || 'neutral';
         el.textContent = (m === 'neutral' ? 'online' : m) + ambTag;
@@ -1439,9 +1490,196 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
           await plugin.pressBack();
           return { ok: true, msg: 'Back kar diya.' };
         }
+        if (action === 'pressHome') {
+          await plugin.pressHome();
+          return { ok: true, msg: 'Home screen par aa gaya.' };
+        }
         return { ok: false, msg: 'Unknown native action.' };
       } catch (e) {
         return { ok: false, msg: e?.message || 'Native Agent action fail ho gaya (Accessibility ON check karo).' };
+      }
+    }
+
+    function isSensitiveBoundaryAction(action, target, goal) {
+      const txt = `${action} ${target} ${goal}`.toLowerCase();
+      return /\b(send|bhej|bhejo|call|dial|delete|remove|hata|pay|payment|upi|transfer|uninstall|password|pin|setting|reset)\b/i.test(txt);
+    }
+
+    function renderExecutionCard({ id, goal, steps = [], status = 'Running', boundary = 'Safe Auto', onPause, onStop }) {
+      const feed = document.getElementById('chat-feed');
+      if (!feed) return null;
+      let card = document.getElementById(id);
+      if (!card) {
+        card = document.createElement('div');
+        card.id = id;
+        card.className = 'my-2 p-3.5 rounded-2xl bg-slate-900/90 border border-cyan-500/35 shadow-lg text-xs text-slate-200 space-y-2 msg-pop';
+        feed.appendChild(card);
+        feed.scrollTop = feed.scrollHeight;
+      }
+      const bColor = boundary.includes('Confirm') ? 'bg-amber-500/20 text-amber-200 border-amber-400/40' : 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40';
+      const stepsHtml = steps.map((s, idx) => {
+        const dot = s.state === 'done' ? '✅' : s.state === 'running' ? '⚡' : s.state === 'locked' ? '🔒' : '⏳';
+        return `<div class="flex items-center gap-2 text-[11px] ${s.state === 'done' ? 'text-emerald-300' : s.state === 'locked' ? 'text-amber-300' : 'text-slate-300'}"><span>${dot}</span><span>Step ${idx + 1}: ${s.label}</span></div>`;
+      }).join('');
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-semibold text-cyan-200 truncate">⚡ Execution Card: ${goal}</div>
+          <span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ${bColor}">${boundary}</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-[10px] text-slate-400">
+          <span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700">🧠 Planner</span>
+          <span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700">🕰️ Memory Keeper</span>
+          <span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700">📱 Phone Executor</span>
+          <span class="ml-auto font-medium text-cyan-300">${status}</span>
+        </div>
+        <div class="space-y-1 pt-1 border-t border-slate-800">${stepsHtml || '<div class="text-[11px] text-slate-400">Initializing orchestrator...</div>'}</div>
+        <div class="flex gap-2 pt-1">
+          <button data-exec-pause class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px]">⏸ Pause</button>
+          <button data-exec-stop class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 text-[11px]">🛑 Stop</button>
+        </div>
+      `;
+      card.querySelector('[data-exec-pause]')?.addEventListener('click', () => onPause && onPause());
+      card.querySelector('[data-exec-stop]')?.addEventListener('click', () => onStop && onStop());
+      feed.scrollTop = feed.scrollHeight;
+      return card;
+    }
+
+    function detectAdaptivePacing(text) {
+      const low = text.toLowerCase();
+      if (/\b(jaldi|fast|quick|short|error|bug|fix|crash|open|khol|search|run|execute)\b/i.test(low) || text.length < 35) {
+        return '[ADAPTIVE_PACING: FAST] Keep your reply ultra-crisp (1-3 short lines), snappy, and action-first.';
+      }
+      if (/\b(explain|samjhao|plan|strategy|sad|low|stress|thak|akela|confused|study|exam|architecture)\b/i.test(low) || text.length > 140) {
+        return '[ADAPTIVE_PACING: DEEP] Slow down, be warm, thorough, and structured without rushing.';
+      }
+      return '[ADAPTIVE_PACING: BALANCED] Natural conversational friend rhythm with light banter.';
+    }
+
+    function detectAutoPersonaAndCollab(text) {
+      const low = text.toLowerCase();
+      const collab = /\b(dono milke|dono batao|collaborate|confused|kya karun|decide|decision|pros and cons|balance)\b/i.test(low);
+      const caspiorCue = /\b(code|debug|error|apk|github|build|startup|strategy|logic|math|architecture|open app|youtube|whatsapp|agent|screen|python|js|java|api)\b/i.test(low);
+      const lyraCue = /\b(sad|low|miss|pyar|love|heart|feel|stress|mood|happy|laugh|joke|story|tired|bored|friend|yaar)\b/i.test(low);
+      let target = null;
+      if (caspiorCue && !lyraCue) target = 'jarvis';
+      else if (lyraCue && !caspiorCue) target = 'lyra';
+      return { collab, target };
+    }
+
+    async function runCollabDuo(cleanInput, fromMic) {
+      const prompt = `Sarbojeet asked for a collaborative perspective from BOTH Caspior (male strategist/logic) and Lyra (female EQ/care): "${cleanInput}"
+Write a tight, natural 2-part collaboration (max 4-5 lines total):
+- First, Caspior gives the sharp practical/logical angle.
+- Second, Lyra builds on Caspior's point with human EQ, care, and encouragement.
+Format strictly as:
+CASPIOR: <line>
+LYRA: <line>`;
+      try {
+        const resTxt = await callGeminiQuick('jarvis', prompt, PERSONAS.jarvis + '\n\n' + SHARED_IDENTITY_AND_LANGUAGE_RULES);
+        const lines = resTxt.split(/\n+/).filter(Boolean);
+        const casLine = (lines.find(l => /^CASPIOR:/i.test(l)) || resTxt).replace(/^CASPIOR:\s*/i, '').trim();
+        const lyrLine = (lines.find(l => /^LYRA:/i.test(l)) || '').replace(/^LYRA:\s*/i, '').trim();
+        hideTypingIndicator();
+        if (casLine) {
+          switchPersona('jarvis', true);
+          appendChatDOM('model', `**Caspior:** ${casLine}`);
+          state.chats.jarvis.push({ role: 'model', text: casLine });
+          if (fromMic) await speakSyncedAndWait(casLine, 'smile', false);
+        }
+        if (lyrLine) {
+          switchPersona('lyra', true);
+          appendChatDOM('model', `**Lyra:** ${lyrLine}`);
+          state.chats.lyra.push({ role: 'model', text: lyrLine });
+          if (fromMic) await speakSyncedAndWait(lyrLine, 'smile', true);
+        }
+        saveLocal();
+      } catch (e) {
+        hideTypingIndicator();
+        appendChatDOM('model', `Collab error: ${e?.message || 'Try again'}`);
+      }
+    }
+
+    async function runMultiStepNativeAgent(goalText) {
+      const plugin = getNyxAgentPlugin();
+      if (!plugin) {
+        await speakSyncedAndWait('Multi-step agent sirf .apk app ke andar chalta hai.', 'sad', true);
+        return;
+      }
+      state.multiStepRunning = true;
+      const stepLog = [];
+      const cap = document.getElementById('voice-caption');
+      try {
+        const cardId = 'exec-card-' + Date.now();
+        const cardSteps = [];
+        let paused = false;
+        const updateCard = (status, boundary = 'Safe Auto') => renderExecutionCard({
+          id: cardId, goal: goalText, steps: cardSteps, status, boundary,
+          onPause: () => { paused = !paused; updateCard(paused ? 'Paused ⏸' : 'Running ⚡', boundary); },
+          onStop: () => { state.multiStepRunning = false; updateCard('Stopped 🛑', boundary); }
+        });
+        updateCard('Starting ⚡');
+        await speakSyncedAndWait(`Theek hai Sarbojeet, "${goalText}" execution card start kar diya hai.`, 'smile', false);
+        for (let step = 1; step <= 6; step++) {
+          while (paused && state.multiStepRunning) { await new Promise(r => setTimeout(r, 300)); }
+          if (!state.multiStepRunning) {
+            updateCard('Stopped 🛑');
+            await speakSyncedAndWait('Multi-step agent rok diya gaya.', 'neutral', true);
+            return;
+          }
+          let screenTxt = '';
+          try {
+            const sr = await plugin.readScreen();
+            screenTxt = (sr?.text || '').slice(0, 1800);
+          } catch (_) {}
+
+          const planPrompt = `Goal: "${goalText}"
+Step: ${step}/6
+Previous steps: ${stepLog.length ? stepLog.join(' -> ') : 'None'}
+Current screen text: ${screenTxt || '(empty or home)'}
+
+Return ONLY ONE valid JSON object (no markdown, no extra text):
+{"action":"launchApp|tapText|inputText|scroll|pressBack|pressHome|done","target":"app name or exact visible button text or text to type or up/down","status":"short Hinglish progress"}`;
+
+          const aiRaw = await callGeminiQuick(
+            state.activePersona,
+            planPrompt,
+            'You are an Android UI automation planner. Output ONLY strict JSON. Use "done" as soon as the goal is complete or if stuck.'
+          );
+          let cmd = null;
+          try {
+            const jm = aiRaw.match(/\{[\s\S]*\}/);
+            cmd = jm ? JSON.parse(jm[0]) : null;
+          } catch (_) {}
+
+          if (!cmd || !cmd.action) {
+            await speakSyncedAndWait('Screen samajhne mein dikkat aayi, isliye loop rok diya.', 'sad', true);
+            break;
+          }
+          if (cap) cap.textContent = `Step ${step}/6: ${cmd.status || cmd.action}`;
+          if (cmd.action === 'done') {
+            updateCard('Completed ✅');
+            await speakSyncedAndWait(cmd.status || 'Kaam poora ho gaya Sarbojeet!', 'smile', true);
+            break;
+          }
+          if (isSensitiveBoundaryAction(cmd.action, cmd.target || '', goalText)) {
+            cardSteps.push({ label: `${cmd.action} (${cmd.target || 'Sensitive'})`, state: 'locked' });
+            updateCard('Needs Confirm 🔒', 'Confirm-Locked');
+            state.multiStepRunning = false;
+            requestVoiceOnlyConfirmation(cmd.action, cmd.target || '', 'ye sensitive action hai', `Strict boundary ki wajah se "${cmd.action} ${cmd.target || ''}" ke liye tera voice confirm zaroori hai`);
+            return;
+          }
+          cardSteps.push({ label: cmd.status || `${cmd.action} ${cmd.target || ''}`, state: 'running' });
+          updateCard(`Step ${step}/6 ⚡`);
+          const res = await executeNativeAction(cmd.action, cmd.target || '');
+          cardSteps[cardSteps.length - 1].state = res.ok ? 'done' : 'locked';
+          updateCard(res.ok ? `Step ${step}/6 Done` : `Retrying Step ${step}`);
+          stepLog.push(`${cmd.action}(${cmd.target || ''}):${res.ok ? 'ok' : 'fail'}`);
+          await new Promise(r => setTimeout(r, 1500));
+        }
+      } catch (e) {
+        await speakSyncedAndWait(`Agent error: ${e?.message || 'Unknown error'}`, 'sad', true);
+      } finally {
+        state.multiStepRunning = false;
       }
     }
 
@@ -1653,7 +1891,7 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
       if (speakerTag && role !== 'user') {
         const tag = document.createElement('div');
         tag.className = speakerTag === 'lyra' ? 'text-[11px] font-bold text-pink-400 mb-0.5' : 'text-[11px] font-bold text-cyan-400 mb-0.5';
-        tag.textContent = speakerTag === 'lyra' ? 'Lyra' : 'Nyx';
+        tag.textContent = speakerTag === 'lyra' ? 'Lyra' : 'Caspior';
         div.appendChild(tag);
       }
       if (text) {
@@ -1972,7 +2210,7 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
       if (cap) cap.textContent = '';
 
       if (pureSummon) {
-        const jGreet = 'Hey Sarbojeet! Main Nyx, kaise ho?';
+        const jGreet = 'Hey Sarbojeet! Main Caspior, kaise ho?';
         const lGreet = 'Aur main Lyra! Sab badhiya Sarbojeet? Batao aaj kis baare mein baat karein?';
         const jAudioP = prefetchGeminiTTS(jGreet, 'smile', 'jarvis');
         const lAudioP = prefetchGeminiTTS(lGreet, 'smile', 'lyra');
@@ -2108,6 +2346,10 @@ Output ONLY in this exact format:
             return;
           }
           state.pendingNativeAction = null;
+          if (p.action === 'multiStep') {
+            runMultiStepNativeAgent(p.target);
+            return;
+          }
           const res = await executeNativeAction(p.action, p.target);
           await speakSyncedAndWait(res.msg, res.ok ? 'smile' : 'sad', true);
           return;
@@ -2123,7 +2365,7 @@ Output ONLY in this exact format:
       updateScrollBtn();
       applyLivingMood(cleanInput, currentMoodKey);
 
-      const dualOffRe = /\b(?:debate|dual|tag\s*team|dono)\b.*\b(?:band|off|close|stop|hata|khatam|exit|rok)\b|\b(?:band|off|close|stop|exit)\s+(?:debate|dual|tag\s*team)\b|\b(?:sirf|only|single|akele)\s+(?:lyra|nyx|jarvis)\b/i;
+      const dualOffRe = /\b(?:debate|dual|tag\s*team|dono)\b.*\b(?:band|off|close|stop|hata|khatam|exit|rok)\b|\b(?:band|off|close|stop|exit)\s+(?:debate|dual|tag\s*team)\b|\b(?:sirf|only|single|akele)\s+(?:lyra|caspior|nyx|jarvis)\b/i;
       const dualOff = state.dualMode && dualOffRe.test(cleanInput);
       const sw = detectPersonaSwitch(cleanInput);
 
@@ -2210,7 +2452,7 @@ Output ONLY in this exact format:
       if (sw.target && sw.pureSwitch) {
         const reply = sw.target === 'lyra'
           ? 'Haan Sarbojeet, aa gayi main! Bol, kya scene hai?'
-          : 'Hey Sarbojeet! Main Nyx, kaise ho? Batao kya haal hai?';
+          : 'Hey Sarbojeet! Main Caspior, kaise ho? Batao kya haal hai?';
         setMood('smile');
         setParticleMode('avatar');
         showFaceClarity(true);
@@ -2244,6 +2486,18 @@ Output ONLY in this exact format:
       if (fromMic) { const cap = document.getElementById('voice-caption'); cap.className = 'text-sm sm:text-base font-medium leading-relaxed whitespace-pre-wrap ' + (state.activePersona === 'lyra' ? 'glow-caption' : 'glow-caption-jarvis'); cap.textContent = 'Processing...'; }
 
       if (!fromMic) showTypingIndicator();
+
+      // Mood/Context Auto-Switch & Two-Character Collaboration
+      if (!sw.target && !state.dualMode && !state.imageGenMode && state.autoSwitchPersona) {
+        const auto = detectAutoPersonaAndCollab(cleanInput);
+        if (auto.collab) {
+          await runCollabDuo(cleanInput, fromMic);
+          return;
+        }
+        if (auto.target && auto.target !== state.activePersona) {
+          switchPersona(auto.target, true);
+        }
+      }
 
       // Photo Generate / Edit Path
       if (state.imageGenMode) {
@@ -2283,9 +2537,11 @@ Output ONLY in this exact format:
       }
 
       const memLines = [];
-      if (state.sharedMemories.length) memLines.push('Shared Long-Term Memories about Sanju:\n- ' + state.sharedMemories.join('\n- '));
+      const nowStr = new Date().toLocaleString('en-IN', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+      memLines.push(`CURRENT LOCAL DATE & TIME: ${nowStr} (ISO Date: ${getLocalDateStr()})`);
+      if (state.sharedMemories.length) memLines.push('Time-Aware Shared Memories about Sarbojeet:\n' + formatTimeAwareMemories());
       const otherPersona = state.activePersona === 'lyra' ? 'jarvis' : 'lyra';
-      const otherLabel = otherPersona === 'lyra' ? 'Lyra' : 'Nyx';
+      const otherLabel = otherPersona === 'lyra' ? 'Lyra' : 'Caspior';
       const otherRecent = (state.chats[otherPersona] || []).slice(-10);
       if (otherRecent.length) {
         memLines.push(
@@ -2309,13 +2565,13 @@ Output ONLY in this exact format:
         let searchSources = [];
         let lastErr = 'Connection error';
         for (const model of CHAT_MODELS) {
-          const nativeHint = getNyxAgentPlugin() ? '\n\n[NATIVE_ANDROID_AGENT_CONNECTED]: You can control the Android phone ONLY with Sarbojeet voice permission. To open an app or tap/read screen, append ONE tag: [NATIVE_ACTION|launchApp|AppName|short reason|detailed reason] (actions: launchApp, tapText, inputText, scroll, readScreen, pressBack). NEVER claim it ran yet; voice confirmation will ask Sarbojeet first.' : '';
+          const nativeHint = getNyxAgentPlugin() ? '\n\n[NATIVE_ANDROID_AGENT_CONNECTED]: You can control the Android phone ONLY with Sarbojeet voice permission. For a single phone action, append [NATIVE_ACTION|launchApp|AppName|short reason|detailed reason] (actions: launchApp, tapText, inputText, scroll, readScreen, pressBack, pressHome). For a multi-step background task across apps (e.g. open YouTube and search X), append [MULTI_STEP_AGENT|full goal|short reason|detailed reason]. NEVER claim it ran yet; voice confirmation will ask Sarbojeet first.' : '';
         const isAgentGoal = state.tempAgentMode || /\b(jee|neet|upsc|cuet|exam|form|registration|apply|admission|scholarship|agent|portal|step by step|deadline|eligibility|admit card)\b/i.test(cleanInput);
-          const needsSearch = state.webSearch && (isAgentGoal || /search|news|price|weather|today|latest|live|score|stock|link|url|website|detail|kaise|kya hai|who|when|where|2025|2026/i.test(cleanInput));
+          const needsSearch = state.webSearch && (isAgentGoal || /search|news|aajkal|duniya|world|trending|current|cricket|match|india|tech|launch|price|weather|today|latest|live|score|stock|link|url|website|detail|kaise|kya hai|who|when|where|2025|2026|2027/i.test(cleanInput));
           const toolOpts = needsSearch ? [true, false] : [false];
           for (const useTool of toolOpts) {
             const payload = {
-              system_instruction: { parts: [{ text: PERSONAS[state.activePersona] + memContext + '\n\n' + getLanguageRuleText() + nativeHint + (isAgentGoal ? '\n\n[TEMP_PWA_AGENT_ACTIVE]: Sarbojeet wants actionable goal/research help. Search live official portals/dates/requirements, ask clearly for any missing personal details needed, and append ONE tag at the end: [AGENT_PLAN|Short Task Title|https://official-url-or-none|Step 1;;Step 2;;Step 3|Missing Info 1;;Missing Info 2]. (Note: Browser PWA cannot auto-submit external portals; prepare everything & guide Sarbojeet cleanly.)' : '') }] },
+              system_instruction: { parts: [{ text: PERSONAS[state.activePersona] + memContext + '\n\n' + detectAdaptivePacing(cleanInput) + '\n' + getLanguageRuleText() + nativeHint + (isAgentGoal ? '\n\n[TEMP_PWA_AGENT_ACTIVE]: Sarbojeet wants actionable goal/research help. Search live official portals/dates/requirements, ask clearly for any missing personal details needed, and append ONE tag at the end: [AGENT_PLAN|Short Task Title|https://official-url-or-none|Step 1;;Step 2;;Step 3|Missing Info 1;;Missing Info 2]. (Note: Browser PWA cannot auto-submit external portals; prepare everything & guide Sarbojeet cleanly.)' : '') }] },
               contents: recentHistory
             };
             if (useTool) payload.tools = [{ google_search: {} }];
@@ -2344,6 +2600,13 @@ Output ONLY in this exact format:
         for (const mm of memMatches) {
           saveCloudMemory(mm[1].trim());
           raw = raw.replace(mm[0], '').trim();
+        }
+        const multiMatch = raw.match(/\[MULTI_STEP_AGENT\|([^|]+)\|([^|]+)\|?([^\]]*)\]/i);
+        if (multiMatch) {
+          raw = raw.replace(multiMatch[0], '').trim();
+          setTimeout(() => {
+            requestVoiceOnlyConfirmation('multiStep', multiMatch[1].trim(), multiMatch[2].trim(), (multiMatch[3] || multiMatch[2]).trim());
+          }, 300);
         }
         const nativeMatch = raw.match(/\[NATIVE_ACTION\|([^|]+)\|([^|]*)\|([^|]+)\|?([^\]]*)\]/i);
         if (nativeMatch) {
@@ -2403,7 +2666,7 @@ Output ONLY in this exact format:
           raw = raw.replace(emailMatch[0], '').trim();
           const toRaw = emailMatch[1].trim();
           const toAddr = (toRaw && !/^none$/i.test(toRaw)) ? toRaw : '';
-          const subj = emailMatch[2].trim() || 'Draft from Nyx AI';
+          const subj = emailMatch[2].trim() || 'Draft from Caspior';
           const bodyTxt = emailMatch[3].replace(/\\n/g, '\n').trim();
 
           const gmailBtn = document.createElement('a');
@@ -2533,7 +2796,7 @@ Output ONLY in this exact format:
       state.activePersona = target;
       const isLyra = target === 'lyra';
 
-      document.getElementById('persona-subtitle').textContent = isLyra ? 'Friend - Lyra' : 'Nyx';
+      document.getElementById('persona-subtitle').textContent = isLyra ? 'Friend - Lyra' : 'Caspior';
       const pNyx = document.getElementById('pill-toggle-nyx');
       const pLyra = document.getElementById('pill-toggle-lyra');
       if (pNyx && pLyra) {
@@ -2548,7 +2811,7 @@ Output ONLY in this exact format:
         : 'text-sm sm:text-base font-medium leading-relaxed glow-caption-jarvis whitespace-pre-wrap';
       cap.textContent = isLyra
         ? 'Hey Sarbojeet! Mic dabake bol ya likh—main yahin hoon.'
-        : 'Hey Sarbojeet! Main Nyx, kaise ho?';
+        : 'Hey Sarbojeet! Main Caspior, kaise ho?';
 
       applyTheme(state.themes[target] || 'default', state.themeModes[target] || 'dark');
       setMood(showFace ? 'smile' : 'neutral');
@@ -2697,7 +2960,7 @@ Output ONLY in this exact format:
       const hr = new Date().getHours();
       if (persona === 'jarvis') {
         const part = hr < 12 ? 'Good Morning' : hr < 17 ? 'Good Afternoon' : 'Good Evening';
-        return `${part} Sanju! Main Nyx, kaise ho?`;
+        return `${part} Sanju! Main Caspior, kaise ho?`;
       }
       const part = hr < 12 ? 'Good Morning' : hr < 17 ? 'Hey' : 'Good Evening';
       return `${part} Sanju! Kaise ho? Batao kya haal hai?`;
@@ -2737,7 +3000,7 @@ Output ONLY in this exact format:
       const rules = [
         [/\b(laira|leira|lira|leela|liara|lara|layra|lyla|laura|lyrah)\b/gi, 'Lyra'],
         [/\b(jarvish|jarves|jarvice|charvis|garvis)\b/gi, 'Jarvis'],
-        [/\b(nicks|nyks|niks|knicks|mix ai)\b/gi, 'Nyx'],
+        [/\b(nicks|nyks|niks|knicks|mix ai)\b/gi, 'Caspior'],
         [/\b(sanju|sanjoo|sanjo)\b/gi, 'Sanju'],
         [/\bwhats\s*app\b/gi, 'WhatsApp'],
         [/\byou\s*tube\b/gi, 'YouTube'],
@@ -3076,7 +3339,7 @@ Output ONLY in this exact format:
         badge.className = sess.persona === 'jarvis'
           ? 'text-[10px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 font-semibold'
           : 'text-[10px] px-1.5 py-0.5 rounded bg-pink-500/20 text-pink-300 font-semibold';
-        badge.textContent = sess.persona === 'jarvis' ? 'Nyx' : 'Lyra';
+        badge.textContent = sess.persona === 'jarvis' ? 'Caspior' : 'Lyra';
 
         const count = document.createElement('span');
         count.className = 'text-[10px] text-slate-400';
@@ -3206,7 +3469,7 @@ Output ONLY in this exact format:
 
     document.getElementById('btn-drawer-themes').addEventListener('click', () => {
       closeDrawer();
-      document.getElementById('theme-modal-title').textContent = `Theme for ${state.activePersona === 'lyra' ? 'Lyra' : 'Nyx'}`;
+      document.getElementById('theme-modal-title').textContent = `Theme for ${state.activePersona === 'lyra' ? 'Lyra' : 'Caspior'}`;
       applyTheme(state.themes[state.activePersona] || 'default', state.themeModes[state.activePersona] || 'dark');
       const tm = document.getElementById('theme-modal');
       tm.classList.remove('hidden');
@@ -3250,7 +3513,7 @@ Output ONLY in this exact format:
       const pill = document.getElementById('settings-lang-pill');
       if (pill) pill.textContent = labels[lang] || 'Hinglish';
       const pBadge = document.getElementById('settings-persona-badge');
-      if (pBadge) pBadge.textContent = state.activePersona === 'lyra' ? 'Lyra' : 'Nyx';
+      if (pBadge) pBadge.textContent = state.activePersona === 'lyra' ? 'Lyra' : 'Caspior';
       document.querySelectorAll('.lang-opt').forEach(btn => {
         const active = btn.getAttribute('data-lang') === lang;
         btn.className = active

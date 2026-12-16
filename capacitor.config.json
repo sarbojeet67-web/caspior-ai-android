@@ -1,6 +1,6 @@
 {
-  "appId": "com.sarbojeet.nyxai",
-  "appName": "Nyx AI",
+  "appId": "com.sarbojeet.caspior",
+  "appName": "Caspior",
   "webDir": "www",
   "android": {
     "allowMixedContent": true
