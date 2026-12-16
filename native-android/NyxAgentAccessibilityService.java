@@ -3,6 +3,8 @@ package com.sarbojeet.caspior;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
+import android.graphics.Rect;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -10,6 +12,7 @@ import java.util.List;
 
 public class NyxAgentAccessibilityService extends AccessibilityService {
     public static NyxAgentAccessibilityService instance;
+    public static volatile String lastActivePackage = "";
 
     @Override
     protected void onServiceConnected() {
@@ -19,6 +22,16 @@ public class NyxAgentAccessibilityService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event != null && event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            CharSequence pkg = event.getPackageName();
+            if (pkg != null) {
+                String p = pkg.toString();
+                if (!p.equals(getPackageName())) {
+                    lastActivePackage = p;
+                    CaspiorOverlayService.onForegroundWindowChanged(p);
+                }
+            }
+        }
     }
 
     @Override
@@ -28,6 +41,29 @@ public class NyxAgentAccessibilityService extends AccessibilityService {
     public void onDestroy() {
         super.onDestroy();
         instance = null;
+    }
+
+    public boolean isSensitiveScreen() {
+        String pkg = lastActivePackage != null ? lastActivePackage.toLowerCase() : "";
+        if (pkg.contains("phonepe") || pkg.contains("paytm") || pkg.contains("paisa")
+            || pkg.contains("upi") || pkg.contains("bhim") || pkg.contains("yono")
+            || pkg.contains("imobile") || pkg.contains("hdfc") || pkg.contains("axis")
+            || pkg.contains("kotak") || pkg.contains("cred") || pkg.contains("groww")
+            || pkg.contains("zerodha") || pkg.contains("authenticator")) {
+            return true;
+        }
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return false;
+        return hasPasswordField(root, 0);
+    }
+
+    private boolean hasPasswordField(AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 10) return false;
+        if (node.isPassword()) return true;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            if (hasPasswordField(node.getChild(i), depth + 1)) return true;
+        }
+        return false;
     }
 
     public boolean tapTextNode(String targetText) {
@@ -98,7 +134,7 @@ public class NyxAgentAccessibilityService extends AccessibilityService {
         AccessibilityNodeInfo focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
         if (focused == null) focused = findFirstEditable(root, 0);
         if (focused == null) return false;
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
+        if (Build.VERSION.SDK_INT >= 30) {
             if (focused.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())) {
                 return true;
             }
@@ -110,7 +146,7 @@ public class NyxAgentAccessibilityService extends AccessibilityService {
         Path path = new Path();
         path.moveTo(x, y);
         GestureDescription.Builder builder = new GestureDescription.Builder();
-        builder.addStroke(new GestureDescription.StrokeDescription(path, 0, 50));
+        builder.addStroke(new GestureDescription.StrokeDescription(path, 0, 60));
         return dispatchGesture(builder.build(), null, null);
     }
 
@@ -130,6 +166,7 @@ public class NyxAgentAccessibilityService extends AccessibilityService {
     }
 
     public String getScreenText() {
+        if (isSensitiveScreen()) return "[PRIVACY_SHIELD_ACTIVE]";
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return "";
         StringBuilder sb = new StringBuilder();
@@ -138,14 +175,21 @@ public class NyxAgentAccessibilityService extends AccessibilityService {
     }
 
     private void collectText(AccessibilityNodeInfo node, StringBuilder sb, int depth) {
-        if (node == null || depth > 14 || sb.length() > 3500) return;
+        if (node == null || depth > 14 || sb.length() > 3800) return;
+        if (node.isPassword()) return;
         CharSequence t = node.getText();
-        if (t != null && t.length() > 0) {
-            sb.append(t).append(" | ");
-        } else {
-            CharSequence cd = node.getContentDescription();
-            if (cd != null && cd.length() > 0) {
-                sb.append(cd).append(" | ");
+        CharSequence cd = node.getContentDescription();
+        String label = (t != null && t.length() > 0) ? t.toString().trim()
+                     : (cd != null && cd.length() > 0 ? cd.toString().trim() : "");
+        if (!label.isEmpty()) {
+            Rect r = new Rect();
+            node.getBoundsInScreen(r);
+            int cx = r.centerX();
+            int cy = r.centerY();
+            if (cx >= 0 && cy >= 0) {
+                sb.append(label).append(" [").append(cx).append(",").append(cy).append("] | ");
+            } else {
+                sb.append(label).append(" | ");
             }
         }
         for (int i = 0; i < node.getChildCount(); i++) {

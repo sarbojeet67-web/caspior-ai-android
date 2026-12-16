@@ -34,6 +34,9 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.animation.LinearInterpolator;
+import android.graphics.drawable.GradientDrawable;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -71,11 +74,21 @@ public class CaspiorOverlayService extends Service {
     private boolean isListening = false;
     private String personaMode = "caspior";
     private int dockedSide = 0; // -1 = left edge hidden, 0 = full orb, 1 = right edge hidden
+    private static volatile CaspiorOverlayService activeInstance = null;
+    private volatile String activeTaskGoal = null;
+    private volatile boolean taskPaused = false;
+    private volatile boolean taskCancelled = false;
+    private volatile String awaitingDecision = null; // "EXIT_OR_KEEP" | "PROACTIVE_CONFIRM"
+    private volatile String pendingProactiveAction = null;
+    private volatile String lastCrossAppMemory = "";
+    private volatile long lastWindowCheckTs = 0;
+    private LinearLayout quickWheelView = null;
 
     @Override
     public void onCreate() {
         super.onCreate();
         isRunning = true;
+        activeInstance = this;
         createNotificationChannel();
         Notification.Builder nb = Build.VERSION.SDK_INT >= 26
             ? new Notification.Builder(this, CHANNEL_ID)
@@ -190,13 +203,20 @@ public class CaspiorOverlayService extends Service {
                             return true;
                         }
                         if (dx < 18 && dy < 18) {
-                            if (dt > 1100) {
-                                Toast.makeText(CaspiorOverlayService.this, "Caspior Hologram closed", Toast.LENGTH_SHORT).show();
-                                stopSelf();
+                            if (dt > 520) {
+                                showQuickWheel();
                             } else {
-                                startVoiceListen();
+                                hideQuickWheel();
+                                if (activeTaskGoal != null && !taskPaused) {
+                                    taskPaused = true;
+                                    speak("Ruk gaya hoon, bol?");
+                                    mainHandler.postDelayed(() -> startVoiceListen(), 900);
+                                } else {
+                                    startVoiceListen();
+                                }
                             }
                         } else {
+                            hideQuickWheel();
                             // Push to left or right edge -> hide cleanly!
                             if (params.x <= 25) {
                                 dockToEdge(-1, screenW);
@@ -265,16 +285,266 @@ public class CaspiorOverlayService extends Service {
         });
     }
 
+    public static void onForegroundWindowChanged(String pkg) {
+        CaspiorOverlayService svc = activeInstance;
+        if (svc == null || !isRunning || svc.activeTaskGoal != null || svc.isListening || svc.awaitingDecision != null) return;
+        long now = System.currentTimeMillis();
+        if (now - svc.lastWindowCheckTs < 10000) return;
+        svc.lastWindowCheckTs = now;
+        svc.executor.execute(() -> {
+            NyxAgentAccessibilityService acc = NyxAgentAccessibilityService.instance;
+            if (acc == null) return;
+            String screen = acc.getScreenText();
+            if (screen.isEmpty() || "[PRIVACY_SHIELD_ACTIVE]".equals(screen)) return;
+            String low = screen.toLowerCase();
+            boolean riskyCue = low.contains("uninstall") || low.contains("delete permanently")
+                || low.contains("clear all data") || low.contains("unknown sources")
+                || low.contains("install anyway") || low.contains("lottery")
+                || low.contains("account blocked") || low.contains("kyc suspended")
+                || low.contains("won prize");
+            boolean helpCue = low.contains("something went wrong") || low.contains("try again") || low.contains("no internet");
+            if (!riskyCue && !helpCue) return;
+            String prompt = "App package: " + pkg + "\nScreen text: " + (screen.length() > 1200 ? screen.substring(0, 1200) : screen) +
+                "\nIf this looks genuinely risky (scam/accidental delete/uninstall) reply ONLY: RISK:<short Hinglish warning asking if you should block/pressBack>." +
+                "\nIf user looks stuck and you can help reply ONLY: HELP:<short Hinglish offer asking permission>." +
+                "\nOtherwise reply ONLY: OK";
+            String res = svc.callGemini("You are Caspior Proactive Guardrail. Be ultra-brief (1 sentence Hinglish). Never guess.", prompt, null);
+            if (res == null) return;
+            if (res.startsWith("RISK:")) {
+                svc.pendingProactiveAction = "pressBack";
+                svc.awaitingDecision = "PROACTIVE_CONFIRM";
+                svc.speak(res.substring(5).trim());
+                svc.mainHandler.postDelayed(svc::startVoiceListen, 2200);
+            } else if (res.startsWith("HELP:")) {
+                svc.pendingProactiveAction = res.substring(5).trim();
+                svc.awaitingDecision = "PROACTIVE_CONFIRM";
+                svc.speak(svc.pendingProactiveAction);
+                svc.mainHandler.postDelayed(svc::startVoiceListen, 2200);
+            }
+        });
+    }
+
+    public static void onSmartNotification(String pkg, String title, String text) {
+        CaspiorOverlayService svc = activeInstance;
+        if (svc == null || !isRunning || svc.isListening) return;
+        String low = (title + " " + text).toLowerCase();
+        if (low.contains("otp") || low.contains("pin") || low.contains("password") || low.contains("debited") || low.contains("credited")) {
+            return; // Privacy shield: never send OTP/bank alerts to cloud
+        }
+        svc.executor.execute(() -> {
+            String ans = svc.callGemini(
+                "Filter Android notification for Sarbojeet. If promotional/spam/routine, reply ONLY: SKIP. If genuinely urgent (person message, meeting, delivery, missed call), reply ONLY 1 short Hinglish whisper.",
+                "App: " + pkg + " | From: " + title + " | Msg: " + text,
+                null
+            );
+            if (ans != null && !ans.trim().equalsIgnoreCase("SKIP") && !ans.trim().isEmpty()) {
+                svc.speak(ans.trim());
+            }
+        });
+    }
+
+    private void returnToCaspiorApp() {
+        taskCancelled = true;
+        taskPaused = false;
+        activeTaskGoal = null;
+        awaitingDecision = null;
+        hideQuickWheel();
+        try {
+            Intent appIntent = getPackageManager().getLaunchIntentForPackage(getPackageName());
+            if (appIntent != null) {
+                appIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                startActivity(appIntent);
+            }
+        } catch (Exception ignored) {}
+        stopSelf();
+    }
+
+    private void showQuickWheel() {
+        mainHandler.post(() -> {
+            hideQuickWheel();
+            int type = Build.VERSION.SDK_INT >= 26
+                ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                : WindowManager.LayoutParams.TYPE_PHONE;
+            quickWheelView = new LinearLayout(this);
+            quickWheelView.setOrientation(LinearLayout.VERTICAL);
+            quickWheelView.setPadding(18, 16, 18, 16);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0xEE0F172A);
+            bg.setCornerRadius(32f);
+            bg.setStroke(2, 0xFF38BDF8);
+            quickWheelView.setBackground(bg);
+
+            String[] labels = {
+                "📖 Screen Padho",
+                activeTaskGoal != null ? (taskPaused ? "▶ Resume Task" : "⏸ Pause Task") : "🛑 Task Band",
+                "🔄 " + ("lyra".equalsIgnoreCase(personaMode) ? "Caspior Mode" : "Lyra Mode"),
+                "🏠 App Wapas"
+            };
+            for (int i = 0; i < labels.length; i++) {
+                final int idx = i;
+                TextView btn = new TextView(this);
+                btn.setText(labels[i]);
+                btn.setTextColor(Color.WHITE);
+                btn.setTextSize(13f);
+                btn.setPadding(16, 12, 16, 12);
+                btn.setOnClickListener(v -> {
+                    hideQuickWheel();
+                    if (idx == 0) {
+                        handleBackgroundCommand("screen par kya hai padh ke batao");
+                    } else if (idx == 1) {
+                        if (activeTaskGoal != null) {
+                            taskPaused = !taskPaused;
+                            speak(taskPaused ? "Task pause kar diya." : "Task resume kar diya.");
+                        } else {
+                            speak("Abhi koi task nahi chal raha.");
+                        }
+                    } else if (idx == 2) {
+                        personaMode = "lyra".equalsIgnoreCase(personaMode) ? "caspior" : "lyra";
+                        if (overlayView != null) overlayView.setPersona(personaMode);
+                        speak("Switched to " + personaMode);
+                    } else if (idx == 3) {
+                        if (activeTaskGoal != null) {
+                            taskPaused = true;
+                            awaitingDecision = "EXIT_OR_KEEP";
+                            speak("Main abhi " + activeTaskGoal + " chala raha hoon. Ye compulsory hai ya band karke app par wapas jaun?");
+                            mainHandler.postDelayed(this::startVoiceListen, 2200);
+                        } else {
+                            returnToCaspiorApp();
+                        }
+                    }
+                });
+                quickWheelView.addView(btn);
+            }
+
+            int screenW = Resources.getSystem().getDisplayMetrics().widthPixels;
+            WindowManager.LayoutParams wp = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
+            );
+            wp.gravity = Gravity.TOP | Gravity.START;
+            wp.x = (params.x < screenW / 2) ? (params.x + 240) : Math.max(20, params.x - 320);
+            wp.y = Math.max(80, params.y - 40);
+            windowManager.addView(quickWheelView, wp);
+        });
+    }
+
+    private void hideQuickWheel() {
+        mainHandler.post(() -> {
+            if (quickWheelView != null && windowManager != null) {
+                try { windowManager.removeView(quickWheelView); } catch (Exception ignored) {}
+                quickWheelView = null;
+            }
+        });
+    }
+
     private void handleBackgroundCommand(String userText) {
         executor.execute(() -> {
             try {
-                String low = userText.toLowerCase();
-                boolean isAction = low.matches(".*\\b(open|launch|khol|kholo|chalao|chala|search|play|baja|lagao|scroll|back|home|tap|click|type|likh|send|bhej|call|dial|phone|youtube|whatsapp|chrome|settings|instagram|spotify|maps|gmail)\\b.*");
-                if (isAction && NyxAgentAccessibilityService.instance != null) {
-                    runNativeBackgroundAgent(userText);
+                String low = userText.toLowerCase().trim();
+
+                // 1. Pending decision handling (Exit-or-Keep or Proactive Confirm)
+                if ("EXIT_OR_KEEP".equals(awaitingDecision)) {
+                    awaitingDecision = null;
+                    if (low.matches(".*\b(compulsory|poora|pura|chalu|zaroori|jaruri|chalne|haan|ha|yes|karo)\b.*")
+                        && !low.matches(".*\b(band|nahi|nhi|wapas|vapas|stop|cancel|chhor|chhod)\b.*")) {
+                        taskPaused = false;
+                        speak("Theek hai Sarbojeet, task poora kar raha hoon.");
+                    } else {
+                        speak("Theek hai, task band karke app par wapas aa raha hoon.");
+                        mainHandler.postDelayed(this::returnToCaspiorApp, 900);
+                    }
+                    return;
+                }
+                if ("PROACTIVE_CONFIRM".equals(awaitingDecision)) {
+                    awaitingDecision = null;
+                    String act = pendingProactiveAction;
+                    pendingProactiveAction = null;
+                    if (low.matches(".*\b(haan|ha|yes|karo|kar|rok|block|theek|ok)\b.*")) {
+                        if ("pressBack".equals(act) && NyxAgentAccessibilityService.instance != null) {
+                            NyxAgentAccessibilityService.instance.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+                            speak("Back karke rok diya Sarbojeet.");
+                        } else if (act != null && !act.isEmpty()) {
+                            runNativeBackgroundAgent(act);
+                        }
+                    } else {
+                        speak("Theek hai, chhor diya.");
+                    }
+                    return;
+                }
+
+                // 2. Exit / Return to App Command
+                if (low.matches(".*\b(wapas|vapas|bahar nikal|bahar aa|hologram off|hologram mode off|background off|band ho ja|apne app)\b.*")) {
+                    if (activeTaskGoal != null) {
+                        taskPaused = true;
+                        awaitingDecision = "EXIT_OR_KEEP";
+                        speak("Main abhi " + activeTaskGoal + " chala raha hoon Sarbojeet. Ye compulsory hai ya band karke app par wapas jaun?");
+                        mainHandler.postDelayed(this::startVoiceListen, 2400);
+                    } else {
+                        speak("Theek hai, wapas app par aa raha hoon.");
+                        mainHandler.postDelayed(this::returnToCaspiorApp, 800);
+                    }
+                    return;
+                }
+
+                // 3. Interrupt / Stop / Resume running task
+                if (activeTaskGoal != null) {
+                    if (low.matches(".*\b(ruk|stop|band|cancel|chhor|chhod)\b.*")) {
+                        taskCancelled = true;
+                        taskPaused = false;
+                        speak("Task rok diya Sarbojeet.");
+                        return;
+                    }
+                    if (low.matches(".*\b(resume|chalu|continue|aage)\b.*")) {
+                        taskPaused = false;
+                        speak("Aage badh raha hoon.");
+                        return;
+                    }
+                }
+
+                // 4. Read Screen / Cross-App Memory
+                if (low.matches(".*\b(screen|kya likha|padh|read)\b.*") && !low.matches(".*\b(open|khol|search|call|bhej)\b.*")) {
+                    NyxAgentAccessibilityService acc = NyxAgentAccessibilityService.instance;
+                    if (acc == null) {
+                        speak("Accessibility Service OFF hai Sarbojeet, Settings me ON karo.");
+                        return;
+                    }
+                    String screen = acc.getScreenText();
+                    if ("[PRIVACY_SHIELD_ACTIVE]".equals(screen)) {
+                        speak("Privacy Shield ON hai kyunki ye banking ya password screen hai.");
+                        return;
+                    }
+                    lastCrossAppMemory = screen.length() > 450 ? screen.substring(0, 450) : screen;
+                    String ans = callGemini("Summarize this Android screen text in 1-2 short natural Hinglish lines.", screen, null);
+                    speak(ans != null ? ans : "Screen par kuch clear text nahi mila.");
+                    return;
+                }
+
+                // 5. Action / Multi-Step Agent
+                boolean isAction = low.matches(".*\b(open|launch|khol|kholo|chalao|chala|search|play|baja|lagao|scroll|back|home|tap|click|type|likh|send|bhej|call|dial|phone|youtube|whatsapp|chrome|settings|instagram|spotify|maps|gmail)\b.*");
+                if (isAction) {
+                    if (NyxAgentAccessibilityService.instance != null) {
+                        runNativeBackgroundAgent(userText);
+                    } else {
+                        boolean handled = false;
+                        if (low.matches(".*\b(call|dial|phone)\b.*")) {
+                            String target = low.replaceAll(".*\b(call|dial|phone)\b", "").replaceAll("\b(karo|lagao|ko|pe|par|please)\b", "").trim();
+                            if (!target.isEmpty()) handled = makePhoneCall(target);
+                        } else if (low.matches("^(open|launch|khol|kholo)\s+.*")) {
+                            String app = low.replaceAll("^(open|launch|khol|kholo)\s+", "").trim();
+                            if (!app.isEmpty()) handled = launchAppByName(app);
+                        }
+                        if (handled) {
+                            speak("Kar diya Sarbojeet. Poora multi-step control ke liye Accessibility ON rakhna.");
+                        } else {
+                            speak("Accessibility Service OFF hai Sarbojeet. Settings me Caspior AI ko ON karo, tabhi main screen pe kaam kar paunga.");
+                        }
+                    }
                 } else {
-                    String sys = "You are Caspior (or Lyra if addressed as Lyra), Sarbojeet's background voice assistant on Android. Answer in crisp, natural Hinglish (Roman script, 1-3 short lines, no markdown).";
-                    String ans = callGemini(sys, userText);
+                    String sys = "You are Caspior (or Lyra if addressed as Lyra), Sarbojeet's background voice assistant on Android. Answer in crisp, natural Hinglish (Roman script, 1-3 short lines, no markdown). Recent screen context: " + lastCrossAppMemory;
+                    String ans = callGemini(sys, userText, null);
                     speak(ans != null ? ans : "Network issue hai Sarbojeet, ek baar phir bolo.");
                 }
             } finally {
@@ -291,45 +561,72 @@ public class CaspiorOverlayService extends Service {
             speak("Accessibility service ON nahi hai Sarbojeet.");
             return;
         }
+        activeTaskGoal = goal;
+        taskPaused = false;
+        taskCancelled = false;
         speak("Kar raha hoon.");
         StringBuilder log = new StringBuilder();
-        for (int step = 1; step <= 12; step++) {
-            String screen = svc.getScreenText();
-            if (screen.length() > 1800) screen = screen.substring(0, 1800);
-            String prompt = "User Goal: \"" + goal + "\"\nStep: " + step + "/12\nCompleted steps: " + log + "\nCurrent Screen Elements: " + screen +
-                "\n\nRULES:\n" +
-                "1. Finish the ENTIRE goal end-to-end. Do NOT stop halfway! (Example: YouTube search/play -> launchApp -> tapText Search -> inputText query -> submitInput -> tapText top video result; Calling -> makeCall with contact name or number.)\n" +
-                "2. If an app just launched and is still loading, use action \"wait\".\n" +
-                "3. Return ONLY ONE valid JSON object (no markdown): {\"action\":\"launchApp|makeCall|tapText|inputText|submitInput|scroll|wait|pressBack|pressHome|done\",\"target\":\"app name or contact/phone or button text or input text or up/down\",\"status\":\"short Hinglish progress\"}";
-            String raw = callGemini("You are an autonomous Android UI agent. Complete the full user goal without stopping early. Output ONLY strict JSON.", prompt);
-            if (raw == null) break;
-            try {
-                int s = raw.indexOf('{');
-                int e = raw.lastIndexOf('}');
-                if (s < 0 || e <= s) break;
-                JSONObject cmd = new JSONObject(raw.substring(s, e + 1));
-                String action = cmd.optString("action", "");
-                String target = cmd.optString("target", "");
-                String status = cmd.optString("status", "");
-                if ("done".equalsIgnoreCase(action)) {
-                    speak(status.isEmpty() ? "Poora kaam ho gaya Sarbojeet!" : status);
+        int scrW = Resources.getSystem().getDisplayMetrics().widthPixels;
+        int scrH = Resources.getSystem().getDisplayMetrics().heightPixels;
+        try {
+            for (int step = 1; step <= 12; step++) {
+                while (taskPaused && !taskCancelled) {
+                    Thread.sleep(250);
+                }
+                if (taskCancelled) break;
+
+                String screen = svc.getScreenText();
+                if ("[PRIVACY_SHIELD_ACTIVE]".equals(screen)) {
+                    speak("Banking ya password screen aa gayi hai, Privacy Shield ke liye yahin ruk raha hoon.");
                     break;
                 }
-                if ("wait".equalsIgnoreCase(action)) {
-                    log.append("wait:ok; ");
-                    Thread.sleep(2000);
-                    continue;
+                if (screen.length() > 2200) screen = screen.substring(0, 2200);
+                if (!screen.isEmpty()) {
+                    lastCrossAppMemory = screen.length() > 450 ? screen.substring(0, 450) : screen;
                 }
-                boolean ok = executeStep(svc, action, target);
-                log.append(action).append("(").append(target).append("):").append(ok ? "ok" : "fail").append("; ");
-                if ("makeCall".equalsIgnoreCase(action) && ok) {
-                    speak("Call laga diya Sarbojeet.");
+                String prompt = "User Goal: \"" + goal + "\"\nStep: " + step + "/12\nScreen Resolution: " + scrW + "x" + scrH +
+                    "\nCross-App Memory: " + lastCrossAppMemory +
+                    "\nCompleted steps: " + log + "\nScreen Elements with [x,y] centers: " + screen +
+                    "\n\nRULES:\n" +
+                    "1. Finish the ENTIRE goal end-to-end. Do NOT stop halfway! (Example: YouTube search/play -> launchApp -> tapText/tapXY Search -> inputText query -> submitInput -> tapXY on top result; Calling -> makeCall with contact name or number.)\n" +
+                    "2. Use [x,y] element coordinates with tapXY (\"x,y\") or tapText for clear text.\n" +
+                    "3. If an app just launched and is still loading, use action \"wait\".\n" +
+                    "4. Return ONLY ONE valid JSON object (no markdown): {\"action\":\"launchApp|makeCall|tapText|tapXY|inputText|submitInput|scroll|wait|pressBack|pressHome|done\",\"target\":\"app name, contact/number, button text, x,y coords, input text, or up/down\",\"status\":\"short Hinglish progress\"}";
+                String raw = callGemini("You are Caspior Node+Coordinate Android Agent. You use UI element text and exact [x,y] pixel coordinates (NO screenshots). Complete the full user goal without stopping early. Output ONLY strict JSON.", prompt, null);
+                if (raw == null || taskCancelled) break;
+                try {
+                    int s = raw.indexOf('{');
+                    int e = raw.lastIndexOf('}');
+                    if (s < 0 || e <= s) break;
+                    JSONObject cmd = new JSONObject(raw.substring(s, e + 1));
+                    String action = cmd.optString("action", "");
+                    String target = cmd.optString("target", "");
+                    String status = cmd.optString("status", "");
+                    if ("done".equalsIgnoreCase(action)) {
+                        speak(status.isEmpty() ? "Poora kaam ho gaya Sarbojeet!" : status);
+                        break;
+                    }
+                    if ("wait".equalsIgnoreCase(action)) {
+                        log.append("wait:ok; ");
+                        Thread.sleep(2000);
+                        continue;
+                    }
+                    boolean ok = executeStep(svc, action, target);
+                    log.append(action).append("(").append(target).append("):").append(ok ? "ok" : "fail").append("; ");
+                    if ("makeCall".equalsIgnoreCase(action) && ok) {
+                        speak("Call laga diya Sarbojeet.");
+                        break;
+                    }
+                    Thread.sleep("launchApp".equals(action) ? 2300 : 1400);
+                } catch (Exception ex) {
                     break;
                 }
-                Thread.sleep("launchApp".equals(action) ? 2300 : 1400);
-            } catch (Exception ex) {
-                break;
             }
+        } catch (InterruptedException ignored) {
+        } finally {
+            activeTaskGoal = null;
+            taskPaused = false;
+            taskCancelled = false;
         }
     }
 
@@ -338,6 +635,14 @@ public class CaspiorOverlayService extends Service {
             case "launchApp": return launchAppByName(target);
             case "makeCall": return makePhoneCall(target);
             case "tapText": return svc.tapTextNode(target);
+            case "tapXY":
+                try {
+                    String[] xy = target.replaceAll("[^0-9.,]", "").split(",");
+                    if (xy.length >= 2) {
+                        return svc.performTapXY(Float.parseFloat(xy[0]), Float.parseFloat(xy[1]));
+                    }
+                } catch (Exception ignored) {}
+                return false;
             case "inputText": return svc.inputTextToFocused(target);
             case "submitInput": return svc.submitFocusedInput();
             case "scroll": return svc.performScroll(!"up".equalsIgnoreCase(target));
@@ -425,7 +730,7 @@ public class CaspiorOverlayService extends Service {
         return false;
     }
 
-    private String callGemini(String systemInstruction, String userPrompt) {
+    private String callGemini(String systemInstruction, String userPrompt, String base64Jpeg) {
         for (String model : MODELS) {
             HttpURLConnection conn = null;
             try {
@@ -442,9 +747,16 @@ public class CaspiorOverlayService extends Service {
                 JSONObject sysObj = new JSONObject();
                 sysObj.put("parts", new JSONArray().put(new JSONObject().put("text", systemInstruction)));
                 body.put("system_instruction", sysObj);
+                JSONArray userParts = new JSONArray().put(new JSONObject().put("text", userPrompt));
+                if (base64Jpeg != null && !base64Jpeg.isEmpty()) {
+                    JSONObject inlineData = new JSONObject();
+                    inlineData.put("mime_type", "image/jpeg");
+                    inlineData.put("data", base64Jpeg);
+                    userParts.put(new JSONObject().put("inline_data", inlineData));
+                }
                 JSONObject userObj = new JSONObject();
                 userObj.put("role", "user");
-                userObj.put("parts", new JSONArray().put(new JSONObject().put("text", userPrompt)));
+                userObj.put("parts", userParts);
                 body.put("contents", new JSONArray().put(userObj));
 
                 try (OutputStream os = conn.getOutputStream()) {
@@ -475,6 +787,8 @@ public class CaspiorOverlayService extends Service {
     @Override
     public void onDestroy() {
         isRunning = false;
+        activeInstance = null;
+        hideQuickWheel();
         if (overlayView != null && windowManager != null) {
             try { windowManager.removeView(overlayView); } catch (Exception ignored) {}
         }
