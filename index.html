@@ -1481,6 +1481,10 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
           await plugin.launchApp({ app: target });
           return { ok: true, msg: `${target} open kar diya hai.` };
         }
+        if (action === 'makeCall') {
+          const r = await plugin.makeCall({ target });
+          return { ok: !!r?.ok, msg: r?.ok ? `${target} ko call laga diya hai.` : (r?.msg || `${target} ko call nahi lag paya.`) };
+        }
         if (action === 'tapText') {
           const r = await plugin.tapText({ text: target });
           return { ok: !!r?.ok, msg: r?.ok ? `${target} par tap kar diya.` : `${target} screen par nahi mila.` };
@@ -1517,7 +1521,7 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
 
     function isSensitiveBoundaryAction(action, target, goal) {
       const txt = `${action} ${target} ${goal}`.toLowerCase();
-      return /\b(send|bhej|bhejo|call|dial|delete|remove|hata|pay|payment|upi|transfer|uninstall|password|pin|setting|reset)\b/i.test(txt);
+      return /\b(delete|remove|hata|pay|payment|upi|transfer|uninstall|password|pin|reset)\b/i.test(txt);
     }
 
     function renderExecutionCard({ id, goal, steps = [], status = 'Running', boundary = 'Safe Auto', onPause, onStop }) {
@@ -1638,7 +1642,7 @@ LYRA: <line>`;
         });
         updateCard('Starting ⚡');
         await speakSyncedAndWait(`Theek hai Sarbojeet, "${goalText}" execution card start kar diya hai.`, 'smile', false);
-        for (let step = 1; step <= 6; step++) {
+        for (let step = 1; step <= 12; step++) {
           while (paused && state.multiStepRunning) { await new Promise(r => setTimeout(r, 300)); }
           if (!state.multiStepRunning) {
             updateCard('Stopped 🛑');
@@ -1652,17 +1656,17 @@ LYRA: <line>`;
           } catch (_) {}
 
           const planPrompt = `Goal: "${goalText}"
-Step: ${step}/6
+Step: ${step}/12
 Previous steps: ${stepLog.length ? stepLog.join(' -> ') : 'None'}
 Current screen text: ${screenTxt || '(empty or home)'}
 
 Return ONLY ONE valid JSON object (no markdown, no extra text):
-{"action":"launchApp|tapText|inputText|submitInput|scroll|pressBack|pressHome|done","target":"app name or exact visible button text or text to type or up/down","status":"short Hinglish progress"}`;
+{"action":"launchApp|makeCall|tapText|inputText|submitInput|scroll|wait|pressBack|pressHome|done","target":"app name, contact/number for makeCall, exact visible button text, text to type, or up/down","status":"short Hinglish progress"}`;
 
           const aiRaw = await callGeminiQuick(
             state.activePersona,
             planPrompt,
-            'You are an Android UI automation planner. Output ONLY strict JSON. Use "done" as soon as the goal is complete or if stuck.'
+            'You are an autonomous Android UI agent. Finish the ENTIRE user goal end-to-end (do NOT stop halfway; e.g. for YouTube search/play, launch -> tap Search -> input query -> submitInput -> tap top result). Use "wait" if app is still loading. Output ONLY strict JSON.'
           );
           let cmd = null;
           try {
@@ -1674,7 +1678,13 @@ Return ONLY ONE valid JSON object (no markdown, no extra text):
             await speakSyncedAndWait('Screen samajhne mein dikkat aayi, isliye loop rok diya.', 'sad', true);
             break;
           }
-          if (cap) cap.textContent = `Step ${step}/6: ${cmd.status || cmd.action}`;
+          if (cap) cap.textContent = `Step ${step}/12: ${cmd.status || cmd.action}`;
+          if (cmd.action === 'wait') {
+            cardSteps.push({ label: 'Waiting for screen...', state: 'running' });
+            updateCard(`Step ${step}/12 ⏳`);
+            await new Promise(r => setTimeout(r, 2000));
+            continue;
+          }
           if (cmd.action === 'done') {
             updateCard('Completed ✅');
             await speakSyncedAndWait(cmd.status || 'Kaam poora ho gaya Sarbojeet!', 'smile', true);
@@ -1688,10 +1698,10 @@ Return ONLY ONE valid JSON object (no markdown, no extra text):
             return;
           }
           cardSteps.push({ label: cmd.status || `${cmd.action} ${cmd.target || ''}`, state: 'running' });
-          updateCard(`Step ${step}/6 ⚡`);
+          updateCard(`Step ${step}/12 ⚡`);
           const res = await executeNativeAction(cmd.action, cmd.target || '');
           cardSteps[cardSteps.length - 1].state = res.ok ? 'done' : 'locked';
-          updateCard(res.ok ? `Step ${step}/6 Done` : `Retrying Step ${step}`);
+          updateCard(res.ok ? `Step ${step}/12 Done` : `Retrying Step ${step}`);
           stepLog.push(`${cmd.action}(${cmd.target || ''}):${res.ok ? 'ok' : 'fail'}`);
           await new Promise(r => setTimeout(r, 1500));
         }
@@ -2434,10 +2444,10 @@ Output ONLY in this exact format:
         saveLocal();
       }
 
-      if (/\b(background\s*(?:me|mein)?\s*(?:aao|jao|chalo)|hologram|home\s*screen\s*(?:pe|par)\s*aao)\b/i.test(cleanInput)) {
+      if (/\b(background\s*(?:me|mein|pe|par)?\s*(?:aao|jao|chalo)|hologram|home\s*screen\s*(?:pe|par)\s*aao)\b/i.test(cleanInput)) {
         const plugin = getNyxAgentPlugin();
         if (plugin && typeof plugin.startOverlay === 'function') {
-          const r = await plugin.startOverlay();
+          const r = await plugin.startOverlay({ persona: state.activePersona === 'lyra' ? 'lyra' : 'caspior' });
           const msg = r?.needsPermission
             ? 'Sarbojeet, "Display over other apps" permission ON kar de, phir main home screen pe hologram ban ke aa jaunga!'
             : 'Background Hologram mode ON! Home screen pe glowing orb tap karke bol.';
