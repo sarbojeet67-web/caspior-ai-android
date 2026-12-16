@@ -1,4 +1,4 @@
- package com.sarbojeet.nyxai;
+package com.sarbojeet.caspior;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
@@ -33,16 +33,40 @@ public class NyxAgentAccessibilityService extends AccessibilityService {
     public boolean tapTextNode(String targetText) {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null || targetText == null) return false;
-        List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByText(targetText);
-        if (nodes == null || nodes.isEmpty()) return false;
-        for (AccessibilityNodeInfo node : nodes) {
+        String q = targetText.trim();
+        if (q.isEmpty()) return false;
+        List<AccessibilityNodeInfo> nodes = root.findAccessibilityNodeInfosByText(q);
+        if (nodes != null && !nodes.isEmpty()) {
+            for (AccessibilityNodeInfo node : nodes) {
+                AccessibilityNodeInfo clickable = node;
+                while (clickable != null && !clickable.isClickable()) {
+                    clickable = clickable.getParent();
+                }
+                if (clickable != null && clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    return true;
+                }
+            }
+        }
+        return tapByContentDescRecursive(root, q.toLowerCase(), 0);
+    }
+
+    private boolean tapByContentDescRecursive(AccessibilityNodeInfo node, String qLower, int depth) {
+        if (node == null || depth > 14) return false;
+        CharSequence cd = node.getContentDescription();
+        CharSequence txt = node.getText();
+        boolean match = (cd != null && cd.toString().toLowerCase().contains(qLower))
+                     || (txt != null && txt.toString().toLowerCase().contains(qLower));
+        if (match) {
             AccessibilityNodeInfo clickable = node;
             while (clickable != null && !clickable.isClickable()) {
                 clickable = clickable.getParent();
             }
-            if (clickable != null) {
-                return clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            if (clickable != null && clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                return true;
             }
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            if (tapByContentDescRecursive(node.getChild(i), qLower, depth + 1)) return true;
         }
         return false;
     }
@@ -51,10 +75,21 @@ public class NyxAgentAccessibilityService extends AccessibilityService {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         if (root == null) return false;
         AccessibilityNodeInfo focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (focused == null) focused = findFirstEditable(root, 0);
         if (focused == null) return false;
         Bundle args = new Bundle();
         args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
         return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+    }
+
+    private AccessibilityNodeInfo findFirstEditable(AccessibilityNodeInfo node, int depth) {
+        if (node == null || depth > 14) return null;
+        if (node.isEditable()) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo res = findFirstEditable(node.getChild(i), depth + 1);
+            if (res != null) return res;
+        }
+        return null;
     }
 
     public boolean performTapXY(float x, float y) {
