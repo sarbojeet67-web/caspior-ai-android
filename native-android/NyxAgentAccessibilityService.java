@@ -92,6 +92,20 @@ public class NyxAgentAccessibilityService extends AccessibilityService {
         return null;
     }
 
+    public boolean submitFocusedInput() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return false;
+        AccessibilityNodeInfo focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (focused == null) focused = findFirstEditable(root, 0);
+        if (focused == null) return false;
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            if (focused.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.getId())) {
+                return true;
+            }
+        }
+        return tapTextNode("Search");
+    }
+
     public boolean performTapXY(float x, float y) {
         Path path = new Path();
         path.moveTo(x, y);

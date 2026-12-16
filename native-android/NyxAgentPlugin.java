@@ -3,6 +3,8 @@ package com.sarbojeet.caspior;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
 import android.provider.Settings;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -18,6 +20,42 @@ public class NyxAgentPlugin extends Plugin {
     public void isAccessibilityEnabled(PluginCall call) {
         JSObject ret = new JSObject();
         ret.put("enabled", NyxAgentAccessibilityService.instance != null);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void startOverlay(PluginCall call) {
+        android.content.Context ctx = getContext();
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(ctx)) {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.getPackageName()));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(intent);
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("needsPermission", true);
+            call.resolve(ret);
+            return;
+        }
+        Intent svcIntent = new Intent(ctx, CaspiorOverlayService.class);
+        if (Build.VERSION.SDK_INT >= 26) {
+            ctx.startForegroundService(svcIntent);
+        } else {
+            ctx.startService(svcIntent);
+        }
+        if (getActivity() != null) {
+            getActivity().moveTaskToBack(true);
+        }
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void stopOverlay(PluginCall call) {
+        android.content.Context ctx = getContext();
+        ctx.stopService(new Intent(ctx, CaspiorOverlayService.class));
+        JSObject ret = new JSObject();
+        ret.put("ok", true);
         call.resolve(ret);
     }
 
@@ -94,6 +132,16 @@ public class NyxAgentPlugin extends Plugin {
             return;
         }
         boolean ok = NyxAgentAccessibilityService.instance.performTapXY(x, y);
+        JSObject ret = new JSObject();
+        ret.put("ok", ok);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void submitInput(PluginCall call) {
+        NyxAgentAccessibilityService svc = NyxAgentAccessibilityService.instance;
+        if (svc == null) { call.reject("Accessibility Service is OFF."); return; }
+        boolean ok = svc.submitFocusedInput();
         JSObject ret = new JSObject();
         ret.put("ok", ok);
         call.resolve(ret);
