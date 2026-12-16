@@ -505,7 +505,7 @@
 
   <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwP3XdIIKc5NXR8wicjR7KEgeRCJpwQ_F_P3x5caJ89XHPvcEbcWPkEqvmNXduUKyXS/exec";
-    const CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash"];
+    const CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
     const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
     const IMG_MODELS = ["gemini-nano-banana-3", "gemini-3.1-flash-lite-image", "gemini-3.1-flash-image"];
 
@@ -527,7 +527,7 @@
 
     const SHARED_IDENTITY_AND_LANGUAGE_RULES = `
 CREATOR & USER IDENTITY:
-- Your creator is Sarbojeet. He built Caspior. Always answer "Sarbojeet" if anyone asks who created or built you.
+- Your creator is Sarbojeet. He built Caspior AI. Always answer "Sarbojeet" if anyone asks who created or built you.
 - The user's name is Sarbojeet (also known as Sanju — call him Sarbojeet).
 APP SELF-KNOWLEDGE RULE (when asked "tumme kya kya features hain" or about your features/architecture):
 - FRONTEND FEATURES (describe clearly & proudly): Dual AI Co-Pilots (Caspior [male strategist] & Lyra [female best friend]) with Mood Auto-Switch & Collaboration with shared memory & cross-chat access, 2,200-particle holographic face & sound-sensitive voice waves, Live Debate Mode (Lyra <-> Nyx), Mood-Mirroring Living Screen & 6 Light/Dark Themes, Multilingual Voice & Text (English, Hindi, Bengali in Roman script), Live Web Search grounding, Live Camera Vision, Photo Generate/Edit, Invisible Life & Study Tracker, App Launcher, and Temporary Smart Goal & Research Agent.
@@ -555,7 +555,7 @@ ACTIONS YOU CAN TRIGGER DIRECTLY:
       lyra: `You are Lyra, Sarbojeet's warm, caring, real best friend of his age.
 ${SHARED_IDENTITY_AND_LANGUAGE_RULES}
 Rules:
-- You operate inside Caspior as Lyra, and stay in Lyra character until Sarbojeet explicitly calls Caspior. Speak with real feelings, warmth, and best-friend energy.
+- You operate inside Caspior AI as Lyra, and stay in Lyra character until Sarbojeet explicitly calls Caspior. Speak with real feelings, warmth, and best-friend energy.
 - When Sarbojeet greets you ("hi", "hello", "kya haal hai", "kemon acho") or starts a chat, give a simple, warm greeting first — do NOT immediately jump into pushing his startup, study, or goals unless he brings them up.
 - You and Caspior share the SAME memory AND full chat history about Sarbojeet. You can directly see and reference what Sarbojeet talked about with Caspior when asked.
 - Voice switching: All 30 Gemini voices are available (Leda, Zephyr, Aoede, Kore, Callirrhoe, Autonoe, Despina, Erinome, Laomedeia, Pulcherrima, Vindemiatrix, Sulafat, Achernar, Gacrux, Charon, Orus, Puck, Fenrir, Enceladus, Iapetus, Umbriel, Algieba, Algenib, Rasalgethi, Alnilam, Schedar, Achird, Zubenelgenubi, Sadachbia, Sadaltager). If Sarbojeet asks to switch voice (or reset to auto), append [SET_VOICE:VoiceName|auto].
@@ -1078,13 +1078,24 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
       return hasActiveProxy();
     }
     async function fetchGeminiModel(model, payload, signal = undefined) {
-      return fetch(PROXY_URL.trim(), {
-        method: 'POST',
-        ...(signal ? { signal } : {}),
-        headers: { 'Content-Type': 'application/json', 'X-Nyx-App': 'nyx-ai' },
-        body: JSON.stringify({ model, payload })
-      });
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, 25000);
+      if (signal) {
+        if (signal.aborted) ctrl.abort();
+        else signal.addEventListener('abort', () => ctrl.abort(), { once: true });
+      }
+      try {
+        return await fetch(PROXY_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Nyx-App': '1' },
+          signal: ctrl.signal,
+          body: JSON.stringify({ model, payload })
+        });
+      } finally {
+        clearTimeout(tid);
+      }
     }
+
 
     function getLanguageRuleText() {
       const lang = state.preferredLang || 'hinglish';
@@ -1490,6 +1501,10 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
           await plugin.pressBack();
           return { ok: true, msg: 'Back kar diya.' };
         }
+        if (action === 'submitInput') {
+          const r = await plugin.submitInput();
+          return { ok: !!r?.ok, msg: r?.ok ? 'Search submit kar diya.' : 'Submit nahi ho paya.' };
+        }
         if (action === 'pressHome') {
           await plugin.pressHome();
           return { ok: true, msg: 'Home screen par aa gaya.' };
@@ -1580,17 +1595,21 @@ LYRA: <line>`;
         const casLine = (lines.find(l => /^CASPIOR:/i.test(l)) || resTxt).replace(/^CASPIOR:\s*/i, '').trim();
         const lyrLine = (lines.find(l => /^LYRA:/i.test(l)) || '').replace(/^LYRA:\s*/i, '').trim();
         hideTypingIndicator();
+        const cap = document.getElementById('voice-caption');
         if (casLine) {
           switchPersona('jarvis', true);
           appendChatDOM('model', `**Caspior:** ${casLine}`);
           state.chats.jarvis.push({ role: 'model', text: casLine });
-          if (fromMic) await speakSyncedAndWait(casLine, 'smile', false);
+          if (fromMic) await speakSyncedAndWait(casLine, 'smile', true);
         }
         if (lyrLine) {
           switchPersona('lyra', true);
           appendChatDOM('model', `**Lyra:** ${lyrLine}`);
           state.chats.lyra.push({ role: 'model', text: lyrLine });
           if (fromMic) await speakSyncedAndWait(lyrLine, 'smile', true);
+        }
+        if (fromMic && cap && cap.textContent === 'Processing...') {
+          cap.textContent = lyrLine || casLine || 'Done.';
         }
         saveLocal();
       } catch (e) {
@@ -1638,7 +1657,7 @@ Previous steps: ${stepLog.length ? stepLog.join(' -> ') : 'None'}
 Current screen text: ${screenTxt || '(empty or home)'}
 
 Return ONLY ONE valid JSON object (no markdown, no extra text):
-{"action":"launchApp|tapText|inputText|scroll|pressBack|pressHome|done","target":"app name or exact visible button text or text to type or up/down","status":"short Hinglish progress"}`;
+{"action":"launchApp|tapText|inputText|submitInput|scroll|pressBack|pressHome|done","target":"app name or exact visible button text or text to type or up/down","status":"short Hinglish progress"}`;
 
           const aiRaw = await callGeminiQuick(
             state.activePersona,
@@ -2123,6 +2142,7 @@ Return ONLY ONE valid JSON object (no markdown, no extra text):
       if (/\bcamera\b/i.test(t)) {
         return { name: 'Camera', action: 'camera', reply: state.activePersona === 'lyra' ? 'Camera khol rahi hoon!' : 'Live Camera Vision active, Boss.' };
       }
+      if (getNyxAgentPlugin() || /\b(search|play|baja|lagao|type|likh|send|bhej|message|msg|scroll|kar\s*ke|ke\s*baad|aur)\b/i.test(t)) return null;
       const apps = [
         { re: /\b(?:youtube|yt)\b/i, name: 'YouTube', url: 'https://www.youtube.com/' },
         { re: /\b(?:whatsapp|wa)\b/i, name: 'WhatsApp', url: 'https://wa.me/' },
@@ -2202,8 +2222,8 @@ Return ONLY ONE valid JSON object (no markdown, no extra text):
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (_) { window.scrollTo(0, 0); }
       document.getElementById('voice-icon-on')?.classList.remove('hidden');
       document.getElementById('voice-icon-off')?.classList.add('hidden');
-      document.getElementById('persona-subtitle').textContent = 'Lyra ↔ Nyx (Live Debate)';
-      document.getElementById('chat-heading').textContent = 'Live Debate: Lyra ↔ Nyx';
+      document.getElementById('persona-subtitle').textContent = 'Lyra ↔ Caspior (Live Debate)';
+      document.getElementById('chat-heading').textContent = 'Live Debate: Lyra ↔ Caspior';
       setParticleMode('dual');
       renderMoodLabel();
       const cap = document.getElementById('voice-caption');
@@ -2414,6 +2434,20 @@ Output ONLY in this exact format:
         saveLocal();
       }
 
+      if (/\b(background\s*(?:me|mein)?\s*(?:aao|jao|chalo)|hologram|home\s*screen\s*(?:pe|par)\s*aao)\b/i.test(cleanInput)) {
+        const plugin = getNyxAgentPlugin();
+        if (plugin && typeof plugin.startOverlay === 'function') {
+          const r = await plugin.startOverlay();
+          const msg = r?.needsPermission
+            ? 'Sarbojeet, "Display over other apps" permission ON kar de, phir main home screen pe hologram ban ke aa jaunga!'
+            : 'Background Hologram mode ON! Home screen pe glowing orb tap karke bol.';
+          setMood('smile');
+          if (fromMic) await speakSynced(msg, 'smile', true);
+          else appendChatDOM('model', msg);
+          return;
+        }
+      }
+
       const appCmd = detectAndOpenApp(cleanInput);
       if (appCmd) {
         if (appCmd.action === 'camera') {
@@ -2565,7 +2599,7 @@ Output ONLY in this exact format:
         let searchSources = [];
         let lastErr = 'Connection error';
         for (const model of CHAT_MODELS) {
-          const nativeHint = getNyxAgentPlugin() ? '\n\n[NATIVE_ANDROID_AGENT_CONNECTED]: You can control the Android phone ONLY with Sarbojeet voice permission. For a single phone action, append [NATIVE_ACTION|launchApp|AppName|short reason|detailed reason] (actions: launchApp, tapText, inputText, scroll, readScreen, pressBack, pressHome). For a multi-step background task across apps (e.g. open YouTube and search X), append [MULTI_STEP_AGENT|full goal|short reason|detailed reason]. NEVER claim it ran yet; voice confirmation will ask Sarbojeet first.' : '';
+          const nativeHint = getNyxAgentPlugin() ? '\n\n[NATIVE_ANDROID_AGENT_CONNECTED]: When Sarbojeet directly commands an Android phone action, execute it immediately without asking permission. For a single phone action, append [NATIVE_ACTION|launchApp|AppName|short reason|detailed reason] (actions: launchApp, tapText, inputText, scroll, readScreen, pressBack, pressHome). For a multi-step background task across apps (e.g. open YouTube and search X), append [MULTI_STEP_AGENT|full goal|short reason|detailed reason]. NEVER claim it ran yet; voice confirmation will ask Sarbojeet first.' : '';
         const isAgentGoal = state.tempAgentMode || /\b(jee|neet|upsc|cuet|exam|form|registration|apply|admission|scholarship|agent|portal|step by step|deadline|eligibility|admit card)\b/i.test(cleanInput);
           const needsSearch = state.webSearch && (isAgentGoal || /search|news|aajkal|duniya|world|trending|current|cricket|match|india|tech|launch|price|weather|today|latest|live|score|stock|link|url|website|detail|kaise|kya hai|who|when|where|2025|2026|2027/i.test(cleanInput));
           const toolOpts = needsSearch ? [true, false] : [false];
@@ -2604,16 +2638,15 @@ Output ONLY in this exact format:
         const multiMatch = raw.match(/\[MULTI_STEP_AGENT\|([^|]+)\|([^|]+)\|?([^\]]*)\]/i);
         if (multiMatch) {
           raw = raw.replace(multiMatch[0], '').trim();
-          setTimeout(() => {
-            requestVoiceOnlyConfirmation('multiStep', multiMatch[1].trim(), multiMatch[2].trim(), (multiMatch[3] || multiMatch[2]).trim());
-          }, 300);
+          setTimeout(() => { runMultiStepNativeAgent(multiMatch[1].trim()); }, 250);
         }
         const nativeMatch = raw.match(/\[NATIVE_ACTION\|([^|]+)\|([^|]*)\|([^|]+)\|?([^\]]*)\]/i);
         if (nativeMatch) {
           raw = raw.replace(nativeMatch[0], '').trim();
-          setTimeout(() => {
-            requestVoiceOnlyConfirmation(nativeMatch[1].trim(), nativeMatch[2].trim(), nativeMatch[3].trim(), (nativeMatch[4] || nativeMatch[3]).trim());
-          }, 300);
+          setTimeout(async () => {
+            const res = await executeNativeAction(nativeMatch[1].trim(), nativeMatch[2].trim());
+            if (!res.ok) appendChatDOM('model', res.msg);
+          }, 250);
         }
         const sheetMatch = raw.match(/\[SAVE_SHEET\|([^|]+)\|([^|]+)\|([^\]]+)\]/i);
         if (sheetMatch) {
@@ -2666,7 +2699,7 @@ Output ONLY in this exact format:
           raw = raw.replace(emailMatch[0], '').trim();
           const toRaw = emailMatch[1].trim();
           const toAddr = (toRaw && !/^none$/i.test(toRaw)) ? toRaw : '';
-          const subj = emailMatch[2].trim() || 'Draft from Caspior';
+          const subj = emailMatch[2].trim() || 'Draft from Caspior AI';
           const bodyTxt = emailMatch[3].replace(/\\n/g, '\n').trim();
 
           const gmailBtn = document.createElement('a');
