@@ -1,19 +1,30 @@
 package com.sarbojeet.caspior;
 
+import android.animation.ValueAnimator;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.content.res.Resources;
+import android.database.Cursor;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.RadialGradient;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.provider.ContactsContract;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
@@ -22,8 +33,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.FrameLayout;
-import android.widget.TextView;
+import android.view.animation.LinearInterpolator;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -35,7 +45,11 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Random;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -44,19 +58,19 @@ public class CaspiorOverlayService extends Service {
     private static final String CHANNEL_ID = "caspior_overlay_ch";
     private static final String PROXY_URL = "https://nyx-lyra-api.sanju-ai.workers.dev";
     private static final String[] MODELS = {
-        "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"
+        "gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"
     };
 
     private WindowManager windowManager;
-    private View overlayView;
-    private TextView orbText;
-    private GradientDrawable orbBg;
+    private HologramOrbView overlayView;
     private WindowManager.LayoutParams params;
     private TextToSpeech tts;
     private SpeechRecognizer speechRecognizer;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private boolean isListening = false;
+    private String personaMode = "caspior";
+    private int dockedSide = 0; // -1 = left edge hidden, 0 = full orb, 1 = right edge hidden
 
     @Override
     public void onCreate() {
@@ -67,7 +81,7 @@ public class CaspiorOverlayService extends Service {
             ? new Notification.Builder(this, CHANNEL_ID)
             : new Notification.Builder(this);
         nb.setContentTitle("Caspior AI Hologram")
-          .setContentText("Tap glowing orb on screen to talk or run agent")
+          .setContentText("Tap orb to talk • Push to side edge to hide")
           .setSmallIcon(android.R.drawable.ic_btn_speak_now);
         startForeground(4048, nb.build());
 
@@ -80,12 +94,43 @@ public class CaspiorOverlayService extends Service {
         setupOverlayOrb();
     }
 
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && intent.hasExtra("persona")) {
+            personaMode = intent.getStringExtra("persona");
+            if (overlayView != null) {
+                overlayView.setPersona(personaMode);
+                overlayView.restartHologramIntro();
+            }
+        }
+        return START_STICKY;
+    }
+
     private void createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "Caspior Hologram", NotificationManager.IMPORTANCE_LOW);
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) nm.createNotificationChannel(ch);
         }
+    }
+
+    private void dockToEdge(int side, int screenW) {
+        dockedSide = side;
+        params.width = 52;
+        params.height = 140;
+        params.x = (side < 0) ? 0 : (screenW - 52);
+        overlayView.setDockedSide(side);
+        windowManager.updateViewLayout(overlayView, params);
+    }
+
+    private void undockFromEdge(int screenW) {
+        int prevSide = dockedSide;
+        dockedSide = 0;
+        params.width = 230;
+        params.height = 230;
+        params.x = (prevSide < 0) ? 70 : Math.max(0, screenW - 300);
+        overlayView.setDockedSide(0);
+        windowManager.updateViewLayout(overlayView, params);
     }
 
     private void setupOverlayOrb() {
@@ -95,38 +140,22 @@ public class CaspiorOverlayService extends Service {
             : WindowManager.LayoutParams.TYPE_PHONE;
 
         params = new WindowManager.LayoutParams(
-            170, 170, type,
+            230, 230, type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT
         );
         params.gravity = Gravity.TOP | Gravity.START;
-        params.x = 60;
-        params.y = 380;
+        params.x = 50;
+        params.y = 350;
 
-        FrameLayout container = new FrameLayout(this);
-        orbBg = new GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            new int[]{ Color.parseColor("#06B6D4"), Color.parseColor("#8B5CF6") }
-        );
-        orbBg.setShape(GradientDrawable.OVAL);
-        orbBg.setStroke(5, Color.parseColor("#E0F2FE"));
-
-        orbText = new TextView(this);
-        orbText.setText("C");
-        orbText.setTextColor(Color.WHITE);
-        orbText.setTextSize(22);
-        orbText.setGravity(Gravity.CENTER);
-        orbText.setBackground(orbBg);
-
-        container.addView(orbText, new FrameLayout.LayoutParams(160, 160, Gravity.CENTER));
-        overlayView = container;
-
+        overlayView = new HologramOrbView(this, personaMode);
         overlayView.setOnTouchListener(new View.OnTouchListener() {
             private int initX, initY;
             private float touchX, touchY;
             private long downTime;
             @Override
             public boolean onTouch(View v, MotionEvent event) {
+                int screenW = Resources.getSystem().getDisplayMetrics().widthPixels;
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN:
                         initX = params.x; initY = params.y;
@@ -134,7 +163,19 @@ public class CaspiorOverlayService extends Service {
                         downTime = System.currentTimeMillis();
                         return true;
                     case MotionEvent.ACTION_MOVE:
-                        params.x = initX + (int)(event.getRawX() - touchX);
+                        float dxMove = event.getRawX() - touchX;
+                        if (dockedSide != 0) {
+                            if ((dockedSide < 0 && dxMove > 28) || (dockedSide > 0 && dxMove < -28)) {
+                                undockFromEdge(screenW);
+                                initX = params.x;
+                                touchX = event.getRawX();
+                            } else {
+                                params.y = initY + (int)(event.getRawY() - touchY);
+                                windowManager.updateViewLayout(overlayView, params);
+                            }
+                            return true;
+                        }
+                        params.x = initX + (int) dxMove;
                         params.y = initY + (int)(event.getRawY() - touchY);
                         windowManager.updateViewLayout(overlayView, params);
                         return true;
@@ -142,12 +183,25 @@ public class CaspiorOverlayService extends Service {
                         float dx = Math.abs(event.getRawX() - touchX);
                         float dy = Math.abs(event.getRawY() - touchY);
                         long dt = System.currentTimeMillis() - downTime;
-                        if (dx < 15 && dy < 15) {
+                        if (dockedSide != 0) {
+                            if (dx < 20 && dy < 20) {
+                                undockFromEdge(screenW);
+                            }
+                            return true;
+                        }
+                        if (dx < 18 && dy < 18) {
                             if (dt > 1100) {
                                 Toast.makeText(CaspiorOverlayService.this, "Caspior Hologram closed", Toast.LENGTH_SHORT).show();
                                 stopSelf();
                             } else {
                                 startVoiceListen();
+                            }
+                        } else {
+                            // Push to left or right edge -> hide cleanly!
+                            if (params.x <= 25) {
+                                dockToEdge(-1, screenW);
+                            } else if (params.x + params.width >= screenW - 25) {
+                                dockToEdge(1, screenW);
                             }
                         }
                         return true;
@@ -157,15 +211,6 @@ public class CaspiorOverlayService extends Service {
         });
 
         windowManager.addView(overlayView, params);
-    }
-
-    private void setOrbState(String label, int c1, int c2) {
-        mainHandler.post(() -> {
-            if (orbText != null && orbBg != null) {
-                orbText.setText(label);
-                orbBg.setColors(new int[]{ c1, c2 });
-            }
-        });
     }
 
     private void speak(String text) {
@@ -185,25 +230,25 @@ public class CaspiorOverlayService extends Service {
                 speechRecognizer.setRecognitionListener(new RecognitionListener() {
                     @Override public void onReadyForSpeech(Bundle params) {
                         isListening = true;
-                        setOrbState("🎙️", Color.parseColor("#EC4899"), Color.parseColor("#06B6D4"));
+                        if (overlayView != null) overlayView.setOrbState("LISTEN");
                     }
                     @Override public void onBeginningOfSpeech() {}
                     @Override public void onRmsChanged(float rmsdB) {}
                     @Override public void onBufferReceived(byte[] buffer) {}
                     @Override public void onEndOfSpeech() {
-                        setOrbState("⚡", Color.parseColor("#F59E0B"), Color.parseColor("#8B5CF6"));
+                        if (overlayView != null) overlayView.setOrbState("THINK");
                     }
                     @Override public void onError(int error) {
                         isListening = false;
-                        setOrbState("C", Color.parseColor("#06B6D4"), Color.parseColor("#8B5CF6"));
+                        if (overlayView != null) overlayView.setOrbState("ORB");
                     }
                     @Override public void onResults(Bundle results) {
                         isListening = false;
                         ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                         if (list != null && !list.isEmpty()) {
                             handleBackgroundCommand(list.get(0));
-                        } else {
-                            setOrbState("C", Color.parseColor("#06B6D4"), Color.parseColor("#8B5CF6"));
+                        } else if (overlayView != null) {
+                            overlayView.setOrbState("ORB");
                         }
                     }
                     @Override public void onPartialResults(Bundle partialResults) {}
@@ -215,7 +260,7 @@ public class CaspiorOverlayService extends Service {
                 speechRecognizer.startListening(i);
             } catch (Exception e) {
                 isListening = false;
-                setOrbState("C", Color.parseColor("#06B6D4"), Color.parseColor("#8B5CF6"));
+                if (overlayView != null) overlayView.setOrbState("ORB");
             }
         });
     }
@@ -224,7 +269,7 @@ public class CaspiorOverlayService extends Service {
         executor.execute(() -> {
             try {
                 String low = userText.toLowerCase();
-                boolean isAction = low.matches(".*\\b(open|launch|khol|kholo|chalao|chala|search|play|baja|scroll|back|home|tap|click|type|likh|youtube|whatsapp|chrome|settings|instagram)\\b.*");
+                boolean isAction = low.matches(".*\\b(open|launch|khol|kholo|chalao|chala|search|play|baja|lagao|scroll|back|home|tap|click|type|likh|send|bhej|call|dial|phone|youtube|whatsapp|chrome|settings|instagram|spotify|maps|gmail)\\b.*");
                 if (isAction && NyxAgentAccessibilityService.instance != null) {
                     runNativeBackgroundAgent(userText);
                 } else {
@@ -233,7 +278,9 @@ public class CaspiorOverlayService extends Service {
                     speak(ans != null ? ans : "Network issue hai Sarbojeet, ek baar phir bolo.");
                 }
             } finally {
-                setOrbState("C", Color.parseColor("#06B6D4"), Color.parseColor("#8B5CF6"));
+                mainHandler.post(() -> {
+                    if (overlayView != null) overlayView.setOrbState("ORB");
+                });
             }
         });
     }
@@ -246,12 +293,15 @@ public class CaspiorOverlayService extends Service {
         }
         speak("Kar raha hoon.");
         StringBuilder log = new StringBuilder();
-        for (int step = 1; step <= 6; step++) {
+        for (int step = 1; step <= 12; step++) {
             String screen = svc.getScreenText();
-            if (screen.length() > 1600) screen = screen.substring(0, 1600);
-            String prompt = "Goal: \"" + goal + "\"\nStep: " + step + "/6\nPrevious: " + log + "\nScreen: " + screen +
-                "\nReturn ONLY ONE valid JSON object (no markdown): {\"action\":\"launchApp|tapText|inputText|submitInput|scroll|pressBack|pressHome|done\",\"target\":\"app name or button text or input text or down/up\",\"status\":\"short Hinglish status\"}";
-            String raw = callGemini("You are an Android UI automation agent. Output ONLY strict JSON.", prompt);
+            if (screen.length() > 1800) screen = screen.substring(0, 1800);
+            String prompt = "User Goal: \"" + goal + "\"\nStep: " + step + "/12\nCompleted steps: " + log + "\nCurrent Screen Elements: " + screen +
+                "\n\nRULES:\n" +
+                "1. Finish the ENTIRE goal end-to-end. Do NOT stop halfway! (Example: YouTube search/play -> launchApp -> tapText Search -> inputText query -> submitInput -> tapText top video result; Calling -> makeCall with contact name or number.)\n" +
+                "2. If an app just launched and is still loading, use action \"wait\".\n" +
+                "3. Return ONLY ONE valid JSON object (no markdown): {\"action\":\"launchApp|makeCall|tapText|inputText|submitInput|scroll|wait|pressBack|pressHome|done\",\"target\":\"app name or contact/phone or button text or input text or up/down\",\"status\":\"short Hinglish progress\"}";
+            String raw = callGemini("You are an autonomous Android UI agent. Complete the full user goal without stopping early. Output ONLY strict JSON.", prompt);
             if (raw == null) break;
             try {
                 int s = raw.indexOf('{');
@@ -262,12 +312,21 @@ public class CaspiorOverlayService extends Service {
                 String target = cmd.optString("target", "");
                 String status = cmd.optString("status", "");
                 if ("done".equalsIgnoreCase(action)) {
-                    speak(status.isEmpty() ? "Ho gaya Sarbojeet!" : status);
+                    speak(status.isEmpty() ? "Poora kaam ho gaya Sarbojeet!" : status);
                     break;
+                }
+                if ("wait".equalsIgnoreCase(action)) {
+                    log.append("wait:ok; ");
+                    Thread.sleep(2000);
+                    continue;
                 }
                 boolean ok = executeStep(svc, action, target);
                 log.append(action).append("(").append(target).append("):").append(ok ? "ok" : "fail").append("; ");
-                Thread.sleep(1600);
+                if ("makeCall".equalsIgnoreCase(action) && ok) {
+                    speak("Call laga diya Sarbojeet.");
+                    break;
+                }
+                Thread.sleep("launchApp".equals(action) ? 2300 : 1400);
             } catch (Exception ex) {
                 break;
             }
@@ -277,6 +336,7 @@ public class CaspiorOverlayService extends Service {
     private boolean executeStep(NyxAgentAccessibilityService svc, String action, String target) {
         switch (action) {
             case "launchApp": return launchAppByName(target);
+            case "makeCall": return makePhoneCall(target);
             case "tapText": return svc.tapTextNode(target);
             case "inputText": return svc.inputTextToFocused(target);
             case "submitInput": return svc.submitFocusedInput();
@@ -287,14 +347,74 @@ public class CaspiorOverlayService extends Service {
         }
     }
 
+    private boolean makePhoneCall(String query) {
+        if (query == null || query.trim().isEmpty()) return false;
+        String num = query.replaceAll("[^0-9+]", "");
+        if (num.length() < 5 && checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+            String qLower = query.trim().toLowerCase();
+            try (Cursor c = getContentResolver().query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[]{ ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER },
+                null, null, null)) {
+                if (c != null) {
+                    while (c.moveToNext()) {
+                        String name = c.getString(0);
+                        String ph = c.getString(1);
+                        if (name != null && name.toLowerCase().contains(qLower) && ph != null) {
+                            num = ph.replaceAll("[^0-9+]", "");
+                            break;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+        if (num.length() < 5) return false;
+        try {
+            boolean canDirect = checkSelfPermission(android.Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
+            Intent intent = new Intent(canDirect ? Intent.ACTION_CALL : Intent.ACTION_DIAL, Uri.parse("tel:" + num));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private boolean launchAppByName(String appName) {
         if (appName == null) return false;
         String q = appName.trim().toLowerCase();
         PackageManager pm = getPackageManager();
-        for (android.content.pm.ApplicationInfo app : pm.getInstalledApplications(0)) {
-            String label = pm.getApplicationLabel(app).toString().toLowerCase();
+
+        Map<String, String> known = new HashMap<>();
+        known.put("youtube", "com.google.android.youtube");
+        known.put("yt", "com.google.android.youtube");
+        known.put("whatsapp", "com.whatsapp");
+        known.put("chrome", "com.android.chrome");
+        known.put("instagram", "com.instagram.android");
+        known.put("spotify", "com.spotify.music");
+        known.put("telegram", "org.telegram.messenger");
+        known.put("gmail", "com.google.android.gm");
+        known.put("maps", "com.google.android.apps.maps");
+        known.put("settings", "com.android.settings");
+
+        for (Map.Entry<String, String> entry : known.entrySet()) {
+            if (q.contains(entry.getKey())) {
+                Intent li = pm.getLaunchIntentForPackage(entry.getValue());
+                if (li != null) {
+                    li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(li);
+                    return true;
+                }
+            }
+        }
+
+        Intent mainIntent = new Intent(Intent.ACTION_MAIN, null);
+        mainIntent.addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ResolveInfo> apps = pm.queryIntentActivities(mainIntent, 0);
+        for (ResolveInfo ri : apps) {
+            String label = ri.loadLabel(pm).toString().toLowerCase();
             if (label.equals(q) || label.contains(q)) {
-                Intent li = pm.getLaunchIntentForPackage(app.packageName);
+                Intent li = pm.getLaunchIntentForPackage(ri.activityInfo.packageName);
                 if (li != null) {
                     li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     startActivity(li);
@@ -313,6 +433,7 @@ public class CaspiorOverlayService extends Service {
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("POST");
                 conn.setRequestProperty("Content-Type", "application/json");
+                conn.setRequestProperty("X-Nyx-App", "1");
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(20000);
                 conn.setDoOutput(true);
@@ -369,4 +490,125 @@ public class CaspiorOverlayService extends Service {
 
     @Override
     public IBinder onBind(Intent intent) { return null; }
+
+    private static class HologramOrbView extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float[] hx = new float[90];
+        private final float[] hy = new float[90];
+        private final float[] angle = new float[90];
+        private long startTime;
+        private float tick = 0f;
+        private String orbState = "ORB";
+        private boolean isLyra = false;
+        private int dockedSide = 0;
+
+        public HologramOrbView(Context ctx, String persona) {
+            super(ctx);
+            setPersona(persona);
+            Random r = new Random(42);
+            for (int i = 0; i < 90; i++) {
+                angle[i] = r.nextFloat() * 6.283f;
+                if (i < 55) {
+                    float a = (i / 55f) * 6.283f;
+                    float rad = 0.25f + r.nextFloat() * 0.25f;
+                    hx[i] = (float) Math.cos(a) * rad;
+                    hy[i] = -0.25f + (float) Math.sin(a) * rad * 1.15f;
+                } else {
+                    float t = ((i - 55) / 35f) * 3.1415f;
+                    hx[i] = (float) Math.cos(t) * 0.65f;
+                    hy[i] = 0.55f - (float) Math.sin(t) * 0.25f;
+                }
+            }
+            textPaint.setColor(Color.WHITE);
+            textPaint.setTextAlign(Paint.Align.CENTER);
+            textPaint.setTextSize(62f);
+            textPaint.setFakeBoldText(true);
+            restartHologramIntro();
+
+            ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
+            anim.setDuration(1000);
+            anim.setRepeatCount(ValueAnimator.INFINITE);
+            anim.setInterpolator(new LinearInterpolator());
+            anim.addUpdateListener(a -> {
+                tick += 0.08f;
+                invalidate();
+            });
+            anim.start();
+        }
+
+        public void setPersona(String persona) { isLyra = "lyra".equalsIgnoreCase(persona); }
+        public void setOrbState(String st) { orbState = st; invalidate(); }
+        public void setDockedSide(int side) { dockedSide = side; invalidate(); }
+        public void restartHologramIntro() { startTime = System.currentTimeMillis(); }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            super.onDraw(c);
+            int c1 = isLyra ? Color.parseColor("#EC4899") : Color.parseColor("#06B6D4");
+            int c2 = isLyra ? Color.parseColor("#A855F7") : Color.parseColor("#6366F1");
+
+            if (dockedSide != 0) {
+                // Sleek docked edge handle (hidden to the side, pull inward to restore!)
+                p.setColor(Color.argb(195, 15, 23, 42));
+                RectF rect = new RectF(dockedSide < 0 ? -18 : 6, 10, dockedSide < 0 ? getWidth() - 6 : getWidth() + 18, getHeight() - 10);
+                c.drawRoundRect(rect, 26f, 26f, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(4f);
+                p.setColor(c1);
+                c.drawRoundRect(rect, 26f, 26f, p);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(Color.WHITE);
+                float lineX = dockedSide < 0 ? 18f : getWidth() - 18f;
+                c.drawRoundRect(new RectF(lineX - 3, 42, lineX + 3, getHeight() - 42), 3f, 3f, p);
+                return;
+            }
+
+            float cx = getWidth() / 2f;
+            float cy = getHeight() / 2f;
+            long elapsed = System.currentTimeMillis() - startTime;
+            float morph = Math.max(0f, Math.min(1f, (elapsed - 2200f) / 900f));
+
+            if ("LISTEN".equals(orbState)) c1 = Color.parseColor("#F43F5E");
+            else if ("THINK".equals(orbState)) c1 = Color.parseColor("#F59E0B");
+
+            p.setShader(new RadialGradient(cx, cy, cx * 0.92f,
+                new int[]{ Color.argb(120, Color.red(c1), Color.green(c1), Color.blue(c1)), Color.TRANSPARENT },
+                null, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, cx * 0.92f, p);
+            p.setShader(null);
+
+            if (morph > 0.05f) {
+                int alpha = (int) (235 * morph);
+                p.setColor(Color.argb(alpha, 10, 16, 36));
+                c.drawCircle(cx, cy, 62f * morph, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(5f);
+                p.setColor(Color.argb(alpha, Color.red(c1), Color.green(c1), Color.blue(c1)));
+                c.drawCircle(cx, cy, 62f * morph, p);
+                p.setStyle(Paint.Style.FILL);
+            }
+
+            for (int i = 0; i < 90; i++) {
+                float holoX = cx + hx[i] * 78f + (float) Math.sin(tick + i) * 2.5f;
+                float holoY = cy + hy[i] * 78f + (float) Math.cos(tick + i) * 2.5f;
+                float orbAngle = angle[i] + tick * (0.4f + (i % 3) * 0.15f);
+                float orbR = 66f + (i % 5) * 4.5f;
+                float orbX = cx + (float) Math.cos(orbAngle) * orbR;
+                float orbY = cy + (float) Math.sin(orbAngle) * orbR;
+
+                float x = holoX * (1f - morph) + orbX * morph;
+                float y = holoY * (1f - morph) + orbY * morph;
+                p.setColor((i % 2 == 0) ? c1 : c2);
+                p.setAlpha(morph < 0.9f ? 235 : 170);
+                c.drawCircle(x, y, morph < 0.9f ? 3.2f : 2.3f, p);
+            }
+
+            if (morph > 0.4f) {
+                textPaint.setAlpha((int) (255 * Math.min(1f, (morph - 0.4f) / 0.6f)));
+                String label = "LISTEN".equals(orbState) ? "🎙" : ("THINK".equals(orbState) ? "⚡" : "C");
+                c.drawText(label, cx, cy + 21f, textPaint);
+            }
+        }
+    }
 }

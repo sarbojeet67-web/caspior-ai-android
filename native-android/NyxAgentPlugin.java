@@ -1,11 +1,16 @@
 package com.sarbojeet.caspior;
 
+import android.Manifest;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.ContactsContract;
 import android.provider.Settings;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -37,6 +42,7 @@ public class NyxAgentPlugin extends Plugin {
             return;
         }
         Intent svcIntent = new Intent(ctx, CaspiorOverlayService.class);
+        svcIntent.putExtra("persona", call.getString("persona", "caspior"));
         if (Build.VERSION.SDK_INT >= 26) {
             ctx.startForegroundService(svcIntent);
         } else {
@@ -68,6 +74,77 @@ public class NyxAgentPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void makeCall(PluginCall call) {
+        String query = call.getString("target", "");
+        if (query == null || query.trim().isEmpty()) {
+            query = call.getString("number", "");
+        }
+        if (query == null || query.trim().isEmpty()) {
+            call.reject("Number ya contact name missing hai");
+            return;
+        }
+        android.content.Context ctx = getContext();
+        String num = query.replaceAll("[^0-9+]", "");
+        boolean hasContacts = ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+        boolean hasCall = ContextCompat.checkSelfPermission(ctx, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
+
+        if (num.length() < 5) {
+            if (!hasContacts) {
+                if (getActivity() != null) {
+                    ActivityCompat.requestPermissions(getActivity(), new String[]{ Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE }, 4102);
+                }
+                JSObject ret = new JSObject();
+                ret.put("ok", false);
+                ret.put("needsPermission", true);
+                ret.put("msg", "Contacts aur Call permission allow karo, fir dubara bolo.");
+                call.resolve(ret);
+                return;
+            }
+            String qLower = query.trim().toLowerCase();
+            try (Cursor c = ctx.getContentResolver().query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[]{ ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER },
+                null, null, null)) {
+                if (c != null) {
+                    while (c.moveToNext()) {
+                        String name = c.getString(0);
+                        String ph = c.getString(1);
+                        if (name != null && name.toLowerCase().contains(qLower) && ph != null) {
+                            num = ph.replaceAll("[^0-9+]", "");
+                            break;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        if (num.length() < 5) {
+            JSObject ret = new JSObject();
+            ret.put("ok", false);
+            ret.put("msg", "Contact ya number nahi mila: " + query);
+            call.resolve(ret);
+            return;
+        }
+
+        if (!hasCall && getActivity() != null) {
+            ActivityCompat.requestPermissions(getActivity(), new String[]{ Manifest.permission.CALL_PHONE }, 4103);
+        }
+
+        try {
+            Intent intent = new Intent(hasCall ? Intent.ACTION_CALL : Intent.ACTION_DIAL, Uri.parse("tel:" + num));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(intent);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("direct", hasCall);
+            ret.put("number", num);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Call fail ho gaya: " + e.getMessage());
+        }
+    }
+
+    @PluginMethod
     public void launchApp(PluginCall call) {
         String query = call.getString("app", "").trim().toLowerCase();
         if (query.isEmpty()) {
@@ -75,6 +152,28 @@ public class NyxAgentPlugin extends Plugin {
             return;
         }
         PackageManager pm = getContext().getPackageManager();
+        String q = query;
+        java.util.Map<String, String> known = new java.util.HashMap<>();
+        known.put("youtube", "com.google.android.youtube");
+        known.put("yt", "com.google.android.youtube");
+        known.put("whatsapp", "com.whatsapp");
+        known.put("chrome", "com.android.chrome");
+        known.put("instagram", "com.instagram.android");
+        known.put("spotify", "com.spotify.music");
+        known.put("telegram", "org.telegram.messenger");
+        known.put("gmail", "com.google.android.gm");
+        known.put("maps", "com.google.android.apps.maps");
+        known.put("settings", "com.android.settings");
+        for (java.util.Map.Entry<String, String> entry : known.entrySet()) {
+            if (q.contains(entry.getKey())) {
+                Intent li = pm.getLaunchIntentForPackage(entry.getValue());
+                if (li != null) {
+                    li.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    getContext().startActivity(li);
+                    JSObject ret = new JSObject(); ret.put("ok", true); call.resolve(ret); return;
+                }
+            }
+        }
         Intent launch = pm.getLaunchIntentForPackage(query);
         if (launch == null) {
             List<ApplicationInfo> apps = pm.getInstalledApplications(PackageManager.GET_META_DATA);
