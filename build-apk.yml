@@ -1,0 +1,104 @@
+name: Build Caspior APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Capacitor & Add Android
+        run: |
+          mkdir -p www
+          cp -f index.html manifest.json sw.js icon-192.png icon-512.png www/ 2>/dev/null || true
+          npm install
+          npx cap add android
+          npx cap sync android
+
+      - name: Apply Caspior Launcher Icons & Native Agent Service
+        run: |
+          python3 -m pip install --quiet pillow || true
+          python3 - << 'PYEOF'
+          from pathlib import Path
+          import shutil
+
+          # 1. Replace Android launcher icons cleanly (remove adaptive XML override)
+          res_dir = Path("android/app/src/main/res")
+          anydpi = res_dir / "mipmap-anydpi-v26"
+          if anydpi.exists():
+              shutil.rmtree(anydpi)
+          icon_src = Path("icon-512.png")
+          if icon_src.exists():
+              try:
+                  from PIL import Image
+                  im = Image.open(icon_src).convert("RGBA")
+                  sizes = {
+                      "mipmap-mdpi": 48,
+                      "mipmap-hdpi": 72,
+                      "mipmap-xhdpi": 96,
+                      "mipmap-xxhdpi": 144,
+                      "mipmap-xxxhdpi": 192,
+                  }
+                  for folder, sz in sizes.items():
+                      d = res_dir / folder
+                      d.mkdir(parents=True, exist_ok=True)
+                      resized = im.resize((sz, sz), Image.LANCZOS)
+                      resized.save(d / "ic_launcher.png", "PNG")
+                      resized.save(d / "ic_launcher_round.png", "PNG")
+              except Exception as e:
+                  print("Icon resize fallback:", e)
+
+          # 2. AndroidManifest.xml permissions + Accessibility service
+          mp = Path("android/app/src/main/AndroidManifest.xml")
+          m = mp.read_text()
+          perms = '    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />'
+          if "RECORD_AUDIO" not in m:
+              m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', perms, 1)
+          svc = '        <service android:name="com.sarbojeet.caspior.NyxAgentAccessibilityService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true"><intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter><meta-data android:name="android.accessibilityservice" android:resource="@xml/nyx_accessibility_config" /></service>\n    </application>'
+          if "NyxAgentAccessibilityService" not in m:
+              m = m.replace("    </application>", svc, 1)
+          mp.write_text(m)
+
+          sp = Path("android/app/src/main/res/values/strings.xml")
+          s = sp.read_text()
+          if "nyx_agent_service_desc" not in s:
+              s = s.replace("</resources>", '    <string name="nyx_agent_service_desc">Caspior Smart Agent (Runs only with your permission)</string>\n</resources>')
+              sp.write_text(s)
+
+          ma = Path("android/app/src/main/java/com/sarbojeet/caspior/MainActivity.java")
+          ma.parent.mkdir(parents=True, exist_ok=True)
+          ma.write_text("package com.sarbojeet.caspior;\n\nimport android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        registerPlugin(NyxAgentPlugin.class);\n        super.onCreate(savedInstanceState);\n    }\n}\n")
+          PYEOF
+          mkdir -p android/app/src/main/java/com/sarbojeet/caspior
+          mkdir -p android/app/src/main/res/xml
+          cp native-android/NyxAgentAccessibilityService.java android/app/src/main/java/com/sarbojeet/caspior/
+          cp native-android/NyxAgentPlugin.java android/app/src/main/java/com/sarbojeet/caspior/
+          cp native-android/nyx_accessibility_config.xml android/app/src/main/res/xml/
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Caspior-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
