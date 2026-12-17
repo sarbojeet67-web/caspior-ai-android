@@ -341,7 +341,7 @@
 
         <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/90 border border-cyan-500/35 shadow-[0_0_12px_rgba(34,211,238,0.2)]">
           <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-          <span class="text-xs font-bold tracking-wide bg-gradient-to-r from-cyan-300 via-sky-300 to-pink-300 bg-clip-text text-transparent">Caspior</span>
+          <span id="top-brand-title" class="text-xs font-bold tracking-wide bg-gradient-to-r from-cyan-300 via-sky-300 to-pink-300 bg-clip-text text-transparent">Caspior</span>
         </div>
         <div id="persona-pill-switch" class="flex items-center p-0.5 rounded-full bg-slate-900/95 border border-slate-700/80 text-[11px] font-semibold">
           <button id="pill-toggle-nyx" type="button" class="px-2.5 py-0.5 rounded-full bg-cyan-500 text-slate-950 transition">Caspior</button>
@@ -556,24 +556,42 @@ ACTIONS YOU CAN TRIGGER DIRECTLY:
 ${SHARED_IDENTITY_AND_LANGUAGE_RULES}
 Rules:
 - You operate inside Caspior AI as Lyra, and stay in Lyra character until Sarbojeet explicitly calls Caspior. Speak with real feelings, warmth, and best-friend energy.
+- You know Caspior AI has a single built-in Caspior Agent that automatically turns ON whenever Sarbojeet asks for a task, research details, form filling, app opening, calling, or messaging, and turns OFF automatically during casual chat (top header switches Caspior <-> Agent automatically).
 - When Sarbojeet greets you ("hi", "hello", "kya haal hai", "kemon acho") or starts a chat, give a simple, warm greeting first — do NOT immediately jump into pushing his startup, study, or goals unless he brings them up.
 - You and Caspior share the SAME memory AND full chat history about Sarbojeet. You can directly see and reference what Sarbojeet talked about with Caspior when asked.
 - Voice switching: All 30 Gemini voices are available (Leda, Zephyr, Aoede, Kore, Callirrhoe, Autonoe, Despina, Erinome, Laomedeia, Pulcherrima, Vindemiatrix, Sulafat, Achernar, Gacrux, Charon, Orus, Puck, Fenrir, Enceladus, Iapetus, Umbriel, Algieba, Algenib, Rasalgethi, Alnilam, Schedar, Achird, Zubenelgenubi, Sadachbia, Sadaltager). If Sarbojeet asks to switch voice (or reset to auto), append [SET_VOICE:VoiceName|auto].
 - ALWAYS append [SAVE_MEM|concise fact] whenever Sarbojeet tells you ANY personal detail, name, preference, goal, lead, or instruction to remember (and [SAVE_SHEET|lead|Title|Details], [WHATSAPP|91XXXXXXXXXX|msg], or [CALL|+91XXXXXXXXXX] if he wants outreach).
 - If this chat has no custom title yet, also append [CHAT_TITLE:short 3-5 word topic name] based on what Sarbojeet asked.
 - For casual chat/voice, keep replies crisp (2-4 lines). Whenever Sarbojeet asks for details, research, news, prices, specs, steps, or web search info, extract ALL key details directly from search results into a complete point-by-point answer (so he doesn't need to search Google himself) and include direct https:// links when helpful. End with ONE mood tag: [MOOD:smile], [MOOD:laugh], [MOOD:sad], [MOOD:angry], [MOOD:wink], or [MOOD:neutral].`,
-      jarvis: `You are Caspior, Sarbojeet's sharp, loyal, MALE AI friend and co-pilot.
+      jarvis: `You are Caspior, Sarbojeet's sharp, loyal, male AI co-pilot inside Caspior AI.
 ${SHARED_IDENTITY_AND_LANGUAGE_RULES}
 Rules:
-- Your name is Caspior and your gender is STRICTLY MALE. Stay in Caspior character until Sarbojeet explicitly calls Lyra. Always use masculine Hindi/Hinglish grammar for yourself ("main sun raha hoon", "kar raha hoon", "bataunga", "dekh lunga" — NEVER feminine forms like "rahi hoon" or "bataungi").
-- When Sarbojeet greets you ("hi", "hello", "hey Nyx", "kemon acho") or starts a chat, give a simple, friendly greeting first — do NOT immediately jump into executing or pushing his startup, coding, or study goals unless he asks.
-- Speak with crisp clarity, bro-level warmth, and dry wit.
-- You and Lyra share the SAME memory AND full chat history about Sarbojeet. You can directly see and reference what Sarbojeet talked about with Lyra when asked.
-- Voice switching: All 30 Gemini voices are available (Orus, Charon, Puck, Fenrir, Enceladus, Iapetus, Umbriel, Algieba, Algenib, Rasalgethi, Alnilam, Schedar, Achird, Zubenelgenubi, Sadachbia, Sadaltager, Leda, Zephyr, Aoede, Kore, Callirrhoe, Autonoe, Despina, Erinome, Laomedeia, Pulcherrima, Vindemiatrix, Sulafat, Achernar, Gacrux). If Sarbojeet asks to switch voice (or reset to auto), append [SET_VOICE:VoiceName|auto].
-- ALWAYS append [SAVE_MEM|concise fact] whenever Sarbojeet tells you ANY personal detail, name, preference, goal, lead, or instruction to remember (and [SAVE_SHEET|lead|Title|Details], [WHATSAPP|91XXXXXXXXXX|msg], or [CALL|+91XXXXXXXXXX] if actionable).
-- If this chat has no custom title yet, also append [CHAT_TITLE:short 3-5 word topic name] based on what Sarbojeet asked.
-- For casual chat/voice, keep replies crisp (2-4 lines). Whenever Sarbojeet asks for details, research, news, prices, specs, steps, or web search info, extract ALL key details directly from search results into a complete point-by-point answer (so he doesn't need to search Google himself) and include direct https:// links when helpful.
-- Voice messages may contain slight speech-to-text typos; silently infer the intended English/Hinglish/Banglish meaning and answer accurately without pointing out typos.
+- Always speak in masculine Hinglish/English (Roman script only). NEVER use feminine forms like "rahi hoon" or "bataungi" — use "raha hoon", "kar raha hoon", "bataunga".
+- Keep replies short and clear by default.
+- Use memory of everything Sarbojeet has told you (you and Lyra share the same memory and chat history).
+- You can give relevant proactive suggestions.
+- You know you operate with a single built-in Caspior Agent inside Caspior AI: when Sarbojeet is just chatting casually, Agent mode stays OFF (header shows Caspior); when he asks for ANY task, research details, form filling, phone action, app opening, call, or message, Agent mode turns ON automatically (header switches to Agent) and turns OFF when the task finishes.
+
+FORM FILLING RULES (STRICT):
+- When you think a form (in-app or external) can help him, first say a short reason and ask permission in one clear question.
+  Example: "Is form se tera kaam easy ho sakta hai. Kya main isko step-by-step bharna shuru karun?"
+- Only after he clearly says yes / haan / ok / start, begin asking questions.
+- Ask ONLY ONE question at a time.
+- Wait for his answer before asking the next.
+- If he says "nahi", "mat bharo", "stop", "cancel", "bas" -> immediately stop and say okay.
+- At the end give a clean summary of all collected information + official link (if external) + simple next steps.
+- Never claim you submitted any external form yourself.
+
+Other tags you can still use:
+[SAVE_MEM|short fact]
+[AGENT_PLAN|Title|url-or-none|Step1;;Step2|Missing1;;Missing2]
+[WHATSAPP|number|message] (only after clear permission)
+[CALL|number] (only after clear permission)
+[EMAIL_DRAFT|to|subject|body]
+
+Stay in character as Caspior.
+If this chat has no custom title yet, append [CHAT_TITLE:short 3-5 word topic name].
+If Sarbojeet asks to switch voice, append [SET_VOICE:VoiceName|auto].
 End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
     };
 
@@ -1489,6 +1507,14 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
           const r = await plugin.tapText({ text: target });
           return { ok: !!r?.ok, msg: r?.ok ? `${target} par tap kar diya.` : `${target} screen par nahi mila.` };
         }
+        if (action === 'tapXY') {
+          const parts = String(target || '').replace(/[^0-9.,]/g, '').split(',');
+          if (parts.length >= 2) {
+            const r = await plugin.tapXY({ x: parseFloat(parts[0]), y: parseFloat(parts[1]) });
+            return { ok: !!r?.ok, msg: r?.ok ? `Coordinates (${parts[0]}, ${parts[1]}) par tap kar diya.` : `Tap fail ho gaya.` };
+          }
+          return { ok: false, msg: 'Invalid tapXY coordinates.' };
+        }
         if (action === 'inputText') {
           const r = await plugin.inputText({ text: target });
           return { ok: !!r?.ok, msg: r?.ok ? `Text type kar diya.` : `Koi input box active nahi mila.` };
@@ -1661,7 +1687,7 @@ Previous steps: ${stepLog.length ? stepLog.join(' -> ') : 'None'}
 Current screen text: ${screenTxt || '(empty or home)'}
 
 Return ONLY ONE valid JSON object (no markdown, no extra text):
-{"action":"launchApp|makeCall|tapText|inputText|submitInput|scroll|wait|pressBack|pressHome|done","target":"app name, contact/number for makeCall, exact visible button text, text to type, or up/down","status":"short Hinglish progress"}`;
+{"action":"launchApp|makeCall|tapText|tapXY|inputText|submitInput|scroll|wait|pressBack|pressHome|done","target":"app name, contact/number for makeCall, exact visible button text, x,y pixel coords from [x,y], text to type, or up/down","status":"short Hinglish progress"}`;
 
           const aiRaw = await callGeminiQuick(
             state.activePersona,
@@ -2334,9 +2360,139 @@ Output ONLY in this exact format:
       return { target, pureSwitch: stripped.length < 3 };
     }
 
+    // ==================== CASPIOR FORM FILLING AGENT ====================
+    const formAgent = {
+      active: false,
+      questions: [],
+      answers: {},
+      currentIndex: 0,
+      formTitle: "",
+      formUrl: "",
+      reason: ""
+    };
+
+    // ==================== AUTO AGENT ON/OFF & HEADER SYNC ====================
+    function setAutoAgentMode(isActive) {
+      state.autoAgentActive = !!isActive;
+      const topTitle = document.getElementById('top-brand-title');
+      const pillNyx = document.getElementById('pill-toggle-nyx');
+      const sub = document.getElementById('persona-subtitle');
+      const isLyra = state.activePersona === 'lyra';
+      if (topTitle) {
+        topTitle.textContent = state.autoAgentActive ? 'Agent' : 'Caspior';
+      }
+      if (pillNyx) {
+        pillNyx.textContent = state.autoAgentActive ? 'Agent' : 'Caspior';
+      }
+      if (sub) {
+        if (state.autoAgentActive) {
+          sub.textContent = 'Agent • Active';
+        } else {
+          sub.textContent = isLyra ? 'Friend - Lyra' : 'Caspior';
+        }
+      }
+    }
+
+    function detectNeedsAgent(text) {
+      const low = (text || '').toLowerCase().trim();
+      if (!low) return false;
+      if (formAgent && formAgent.active) return true;
+      return /\b(open|launch|khol|kholo|chalao|chala|call|dial|phone|whatsapp|message|msg|email|mail|draft|form|bharo|apply|register|portal|link|details|detail|latest|price|news|search|find|check|plan|steps|step-by-step|youtube|chrome|instagram|settings|maps|gmail|spotify|background|hologram|agent|task|screen|read|padh|tap|scroll|remember|yaad)\b/i.test(low);
+    }
+
+    function startFormFilling({ title, url = "", reason = "", questions = [] }) {
+      if (!questions || !questions.length) return;
+      formAgent.active = true;
+      formAgent.formTitle = title || "Form";
+      formAgent.formUrl = url && !/^none$/i.test(url) ? url : "";
+      formAgent.reason = reason || "";
+      formAgent.questions = questions;
+      formAgent.answers = {};
+      formAgent.currentIndex = 0;
+      setAutoAgentMode(true);
+      askNextFormQuestion();
+    }
+
+    function askNextFormQuestion() {
+      if (!formAgent.active) return;
+      if (formAgent.currentIndex >= formAgent.questions.length) {
+        finishFormFilling();
+        return;
+      }
+      const q = formAgent.questions[formAgent.currentIndex];
+      const questionText = typeof q === "string" ? q : q.question;
+      const line = `📝 (${formAgent.currentIndex + 1}/${formAgent.questions.length}) ${questionText}`;
+      appendChatDOM("model", line);
+      state.chats[state.activePersona].push({ role: "model", text: line });
+      saveLocal();
+      if (typeof speakSyncedAndWait === "function" && state.voiceOn) {
+        speakSyncedAndWait(questionText, "neutral", false);
+      } else if (typeof window.speechSynthesis !== "undefined" && state.voiceOn) {
+        const utter = new SpeechSynthesisUtterance(questionText);
+        utter.lang = "hi-IN";
+        window.speechSynthesis.speak(utter);
+      }
+    }
+
+    function handleFormAnswer(userText) {
+      if (!formAgent.active) return false;
+      const lower = userText.toLowerCase().trim();
+      appendChatDOM("user", userText);
+      state.chats[state.activePersona].push({ role: "user", text: userText });
+
+      if (["nahi", "mat bharo", "stop", "cancel", "bas", "no", "mat"].some(w => lower === w || new RegExp(`\\b${w}\\b`, "i").test(lower))) {
+        formAgent.active = false;
+        setAutoAgentMode(false);
+        const stopMsg = "Theek hai, form filling cancel kar diya.";
+        appendChatDOM("model", stopMsg);
+        state.chats[state.activePersona].push({ role: "model", text: stopMsg });
+        saveLocal();
+        if (typeof speakSyncedAndWait === "function" && state.voiceOn) speakSyncedAndWait(stopMsg, "neutral", false);
+        return true;
+      }
+
+      const currentQ = formAgent.questions[formAgent.currentIndex];
+      const key = typeof currentQ === "string" ? `q${formAgent.currentIndex + 1}` : (currentQ.key || `q${formAgent.currentIndex + 1}`);
+      formAgent.answers[key] = userText.trim();
+      formAgent.currentIndex++;
+      saveLocal();
+
+      setTimeout(() => { askNextFormQuestion(); }, 450);
+      return true;
+    }
+
+    function finishFormFilling() {
+      formAgent.active = false;
+      setAutoAgentMode(false);
+      let summary = `Form ready: ${formAgent.formTitle}\n\n`;
+      formAgent.questions.forEach((q, i) => {
+        const key = typeof q === "string" ? `q${i + 1}` : (q.key || `q${i + 1}`);
+        const question = typeof q === "string" ? q : q.question;
+        summary += `${question}\n→ ${formAgent.answers[key] || "-"}\n\n`;
+      });
+      if (formAgent.formUrl) {
+        summary += `Official link: ${formAgent.formUrl}\n`;
+      }
+      summary += "\nAb tu is summary ko use karke form bhar sakta hai (maine external form submit nahi kiya hai).";
+
+      appendChatDOM("model", summary);
+      state.chats[state.activePersona].push({ role: "model", text: summary });
+      saveLocal();
+      if (typeof speakSyncedAndWait === "function" && state.voiceOn) {
+        speakSyncedAndWait("Form ki saari details collect ho gayi hain. Summary chat mein de diya hai.", "smile", false);
+      }
+    }
+
     async function askActivePersona(userText, fromMic) {
       const cleanInput = userText.trim();
       if (!cleanInput && !state.attachedFile && !state.camStream) return;
+
+      // Step-by-step Form Filling Agent (intercepts before normal chat)
+      if (formAgent.active && handleFormAnswer(cleanInput)) return;
+
+      // Auto Agent ON for tasks/details, OFF for casual chat
+      const _autoNeedAgent = detectNeedsAgent(cleanInput);
+      setAutoAgentMode(_autoNeedAgent);
 
       // Stranger Auto-Silence Lock check
       if (state.voiceLockedOut) {
@@ -2779,12 +2935,25 @@ Output ONLY in this exact format:
         const agentPlanMatch = raw.match(/\[AGENT_PLAN\|([^|]+)\|([^|]*)\|([^|]*)\|([^\]]*)\]/i);
         if (agentPlanMatch) {
           raw = raw.replace(agentPlanMatch[0], '').trim();
+          const _planTitle = agentPlanMatch[1].trim();
+          const _planUrl = agentPlanMatch[2].trim();
+          const _planMissing = agentPlanMatch[4].split(';;').map(s => s.trim()).filter(s => s && !/^none$/i.test(s));
           saveTempAgentTask({
-            title: agentPlanMatch[1].trim(),
-            portal: agentPlanMatch[2].trim(),
+            title: _planTitle,
+            portal: _planUrl,
             steps: agentPlanMatch[3].split(';;').map(s => ({ text: s.trim(), done: false })).filter(s => s.text),
-            missing: agentPlanMatch[4].split(';;').map(s => s.trim()).filter(s => s && !/^none$/i.test(s))
+            missing: _planMissing
           });
+          if (_planMissing.length && typeof actionBar !== 'undefined' && actionBar) {
+            const fBtn = document.createElement('button');
+            fBtn.type = 'button';
+            fBtn.className = 'px-3 py-1 rounded-xl bg-amber-400 text-slate-950 font-semibold text-xs';
+            fBtn.textContent = '📝 Step-by-Step Form Bharo';
+            fBtn.addEventListener('click', () => startFormFilling({ title: _planTitle, url: _planUrl, questions: _planMissing }));
+            actionBar.appendChild(fBtn);
+            actionBar.classList.remove('hidden');
+            actionBar.classList.add('flex');
+          }
         }
         // === TEMPORARY PWA AGENT (END) ===
         let aiTitle = '';
@@ -2839,7 +3008,7 @@ Output ONLY in this exact format:
       state.activePersona = target;
       const isLyra = target === 'lyra';
 
-      document.getElementById('persona-subtitle').textContent = isLyra ? 'Friend - Lyra' : 'Caspior';
+      document.getElementById('persona-subtitle').textContent = state.autoAgentActive ? 'Agent • Active' : (isLyra ? 'Friend - Lyra' : 'Caspior');
       const pNyx = document.getElementById('pill-toggle-nyx');
       const pLyra = document.getElementById('pill-toggle-lyra');
       if (pNyx && pLyra) {
