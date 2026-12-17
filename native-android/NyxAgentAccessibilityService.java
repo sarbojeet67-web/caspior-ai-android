@@ -28,7 +28,6 @@ public class NyxAgentAccessibilityService extends AccessibilityService {
                 String p = pkg.toString();
                 if (!p.equals(getPackageName())) {
                     lastActivePackage = p;
-                    CaspiorOverlayService.onForegroundWindowChanged(p);
                 }
             }
         }
