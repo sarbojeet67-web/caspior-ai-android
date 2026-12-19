@@ -94,47 +94,47 @@ jobs:
                   )
                   sp.write_text(s)
 
-          # 4. Patch AndroidManifest.xml cleanly (no duplicates)
+          # 4. Patch AndroidManifest.xml cleanly (no duplicates, YAML-safe strings)
           mp = Path("android/app/src/main/AndroidManifest.xml")
           m = mp.read_text()
-          perms = '''    <uses-permission android:name="android.permission.INTERNET" />
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
-    <uses-permission android:name="android.permission.CALL_PHONE" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />'''
+          perms = "\n".join([
+              '    <uses-permission android:name="android.permission.INTERNET" />',
+              '    <uses-permission android:name="android.permission.RECORD_AUDIO" />',
+              '    <uses-permission android:name="android.permission.CAMERA" />',
+              '    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
+              '    <uses-permission android:name="android.permission.CALL_PHONE" />',
+              '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
+          ])
           if "CALL_PHONE" not in m:
               m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', perms, 1)
 
-          queries = '''    <queries>
-        <package android:name="com.whatsapp" />
-        <package android:name="com.whatsapp.w4b" />
-        <package android:name="com.google.android.gm" />
-        <package android:name="com.android.chrome" />
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW" />
-            <data android:scheme="https" />
-        </intent>
-    </queries>'''
+          queries = "\n".join([
+              '    <queries>',
+              '        <package android:name="com.whatsapp" />',
+              '        <package android:name="com.whatsapp.w4b" />',
+              '        <package android:name="com.google.android.gm" />',
+              '        <package android:name="com.android.chrome" />',
+              '        <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>',
+              '        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>',
+              '    </queries>',
+          ])
           if "<queries>" not in m:
               m = m.replace("<application", queries + "\n    <application", 1)
 
-          service = '''        <service
-            android:name="com.sarbojeet.caspior.CaspiorAccessibilityService"
-            android:exported="true"
-            android:label="Caspior AI Smart Assistant"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/caspior_accessibility_config" />
-        </service>'''
+          service = "\n".join([
+              '        <service',
+              '            android:name="com.sarbojeet.caspior.CaspiorAccessibilityService"',
+              '            android:exported="true"',
+              '            android:label="Caspior AI Smart Assistant"',
+              '            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">',
+              '            <intent-filter>',
+              '                <action android:name="android.accessibilityservice.AccessibilityService" />',
+              '            </intent-filter>',
+              '            <meta-data',
+              '                android:name="android.accessibilityservice"',
+              '                android:resource="@xml/caspior_accessibility_config" />',
+              '        </service>',
+          ])
           if "CaspiorAccessibilityService" not in m:
               m = m.replace("</application>", service + "\n    </application>", 1)
 
