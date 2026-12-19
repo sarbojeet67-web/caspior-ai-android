@@ -31,7 +31,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Apply Caspior Icons, Native Agent Plugin & Manifest Permissions
+      - name: Apply Caspior Icons, Native Agent Plugin, Overlay & Manifest Permissions
         run: |
           python3 -m pip install --quiet pillow || true
           python3 - << 'PYEOF'
@@ -71,7 +71,7 @@ jobs:
 
           # 2. Copy native Java & Accessibility XML from root OR native-android/
           search_dirs = [Path("."), Path("native-android")]
-          for fn in ["CaspiorAgentPlugin.java", "CaspiorAccessibilityService.java", "MainActivity.java"]:
+          for fn in ["CaspiorAgentPlugin.java", "CaspiorAccessibilityService.java", "CaspiorOverlayService.java", "MainActivity.java"]:
               for sd in search_dirs:
                   src = sd / fn
                   if src.exists():
@@ -104,8 +104,10 @@ jobs:
               '    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
               '    <uses-permission android:name="android.permission.CALL_PHONE" />',
               '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
+              '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+              '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />',
           ])
-          if "CALL_PHONE" not in m:
+          if "FOREGROUND_SERVICE_SPECIAL_USE" not in m:
               m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', perms, 1)
 
           queries = "\n".join([
@@ -121,7 +123,7 @@ jobs:
           if "<queries>" not in m:
               m = m.replace("<application", queries + "\n    <application", 1)
 
-          service = "\n".join([
+          services = "\n".join([
               '        <service',
               '            android:name="com.sarbojeet.caspior.CaspiorAccessibilityService"',
               '            android:exported="true"',
@@ -134,9 +136,17 @@ jobs:
               '                android:name="android.accessibilityservice"',
               '                android:resource="@xml/caspior_accessibility_config" />',
               '        </service>',
+              '        <service',
+              '            android:name="com.sarbojeet.caspior.CaspiorOverlayService"',
+              '            android:exported="false"',
+              '            android:foregroundServiceType="specialUse">',
+              '            <property',
+              '                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"',
+              '                android:value="Floating interactive AI hologram overlay" />',
+              '        </service>',
           ])
-          if "CaspiorAccessibilityService" not in m:
-              m = m.replace("</application>", service + "\n    </application>", 1)
+          if "CaspiorOverlayService" not in m:
+              m = m.replace("</application>", services + "\n    </application>", 1)
 
           mp.write_text(m)
           PYEOF
