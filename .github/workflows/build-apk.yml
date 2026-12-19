@@ -26,20 +26,25 @@ jobs:
       - name: Install Capacitor & Add Android
         run: |
           mkdir -p www
-          cp -f index.html manifest.json sw.js icon-192.png icon-512.png www/ 2>/dev/null || true
+          cp -f index.html smart-agent.js native-agent-bridge.js manifest.json sw.js icon-192.png icon-512.png bg-lyra.jpg bg-caspior.jpg bg-agent.jpg www/ 2>/dev/null || true
           npm install
           npx cap add android
           npx cap sync android
 
-      - name: Apply Caspior Launcher Icons & Clean Permissions
+      - name: Apply Caspior Icons, Native Agent Plugin & Manifest Permissions
         run: |
           python3 -m pip install --quiet pillow || true
           python3 - << 'PYEOF'
           from pathlib import Path
           import shutil
 
-          # 1. Replace Android launcher icons cleanly (remove adaptive XML override)
           res_dir = Path("android/app/src/main/res")
+          java_dir = Path("android/app/src/main/java/com/sarbojeet/caspior")
+          java_dir.mkdir(parents=True, exist_ok=True)
+          xml_dir = res_dir / "xml"
+          xml_dir.mkdir(parents=True, exist_ok=True)
+
+          # 1. Replace Android launcher icons cleanly
           anydpi = res_dir / "mipmap-anydpi-v26"
           if anydpi.exists():
               shutil.rmtree(anydpi)
@@ -64,12 +69,75 @@ jobs:
               except Exception as e:
                   print("Icon resize fallback:", e)
 
-          # 2. AndroidManifest.xml (only clean core permissions, no Native Agent)
+          # 2. Copy native Java & Accessibility XML from root OR native-android/
+          search_dirs = [Path("."), Path("native-android")]
+          for fn in ["CaspiorAgentPlugin.java", "CaspiorAccessibilityService.java", "MainActivity.java"]:
+              for sd in search_dirs:
+                  src = sd / fn
+                  if src.exists():
+                      shutil.copy2(src, java_dir / fn)
+                      break
+          for sd in search_dirs:
+              cfg = sd / "caspior_accessibility_config.xml"
+              if cfg.exists():
+                  shutil.copy2(cfg, xml_dir / "caspior_accessibility_config.xml")
+                  break
+
+          # 3. Add accessibility description string
+          sp = res_dir / "values" / "strings.xml"
+          if sp.exists():
+              s = sp.read_text()
+              if "caspior_accessibility_desc" not in s:
+                  s = s.replace(
+                      "</resources>",
+                      '    <string name="caspior_accessibility_desc">Allows Caspior AI to perform user-approved UI taps, scrolling, and text entry. Zero screenshots or call recording.</string>\n</resources>'
+                  )
+                  sp.write_text(s)
+
+          # 4. Patch AndroidManifest.xml cleanly (no duplicates)
           mp = Path("android/app/src/main/AndroidManifest.xml")
           m = mp.read_text()
-          perms = '    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />'
-          if "RECORD_AUDIO" not in m:
+          perms = '''    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />'''
+          if "CALL_PHONE" not in m:
               m = m.replace('<uses-permission android:name="android.permission.INTERNET" />', perms, 1)
+
+          queries = '''    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <package android:name="com.google.android.gm" />
+        <package android:name="com.android.chrome" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>'''
+          if "<queries>" not in m:
+              m = m.replace("<application", queries + "\n    <application", 1)
+
+          service = '''        <service
+            android:name="com.sarbojeet.caspior.CaspiorAccessibilityService"
+            android:exported="true"
+            android:label="Caspior AI Smart Assistant"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/caspior_accessibility_config" />
+        </service>'''
+          if "CaspiorAccessibilityService" not in m:
+              m = m.replace("</application>", service + "\n    </application>", 1)
+
           mp.write_text(m)
           PYEOF
 
