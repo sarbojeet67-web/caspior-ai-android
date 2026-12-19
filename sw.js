@@ -1,4 +1,4 @@
-const CACHE_NAME = 'caspior-v54';
+const CACHE_NAME = 'caspior-v55';
 const ASSETS = ['/', '/index.html', '/smart-agent.js', '/native-agent-bridge.js', '/manifest.json', '/icon-192.png', '/icon-512.png', '/bg-lyra.jpg', '/bg-caspior.jpg', '/bg-agent.jpg'];
 
 self.addEventListener('install', e => {
