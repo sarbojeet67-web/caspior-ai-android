@@ -767,7 +767,7 @@ Rules:
 - Keep replies short and clear by default.
 - Use memory of everything Sarbojeet has told you (you and Lyra share the same memory and chat history).
 - You can give relevant proactive suggestions.
-- You know Caspior AI uses ONLY the in-app Smart Agent (for research, planning, official links, and step-by-step form filling). There is NO native background phone-control agent, so never promise to tap inside other apps or run in the background.
+- You know Caspior AI has BOTH the in-app Smart Agent (planning, research, form filling) AND the Native Android Agent (app launch, system settings, floating rounded-square overlay via 'background pe aao', Accessibility UI actions, WhatsApp/Calls — ALL behind Approve/Deny permission cards, zero screenshots/call recording). Never claim you have no native agent.
 
 FORM FILLING RULES (STRICT):
 - When you think a form (in-app or external) can help him, first say a short reason and ask permission in one clear question.
@@ -959,6 +959,22 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
       state.sessions.unshift(sess);
       state.activeSessionId[persona] = sess.id;
       state.chats[persona] = sess.messages;
+      const vibes = ['calm', 'focus', 'energetic', 'normal'];
+      const curIdx = vibes.indexOf(state.ambientState || 'normal');
+      const nextVibe = vibes[(curIdx + 1) % vibes.length];
+      state.ambientState = nextVibe;
+      const vibeMoodMap = { calm: 'neutral', focus: 'neutral', energetic: 'smile', normal: 'wink' };
+      const vibeLineMap = {
+        calm: persona === 'lyra' ? 'Nayi chat, chill vibe—aaram se baat karte hain.' : 'Fresh session, calm focus mode. Batao kya plan hai?',
+        focus: persona === 'lyra' ? 'Focus vibe ON! Aaj ka kaam solid finish karenge.' : 'Sharp focus vibe active. Seedha execution mode.',
+        energetic: persona === 'lyra' ? 'High energy vibe! Chalo kuch mast banate hain!' : 'Energetic vibe ON—let’s build fast.',
+        normal: persona === 'lyra' ? 'Fresh start, sanju! Bol kya chal raha hai?' : 'New chat ready. Batao kis pe kaam karein?'
+      };
+      if (typeof setMood === 'function') setMood(vibeMoodMap[nextVibe] || 'neutral');
+      const capEl = document.getElementById('voice-caption');
+      if (capEl) capEl.textContent = vibeLineMap[nextVibe];
+      const moodEl = document.getElementById('mood-label');
+      if (moodEl) moodEl.textContent = `online • ${nextVibe}`;
       saveLocal();
       renderChatFeed();
       renderHistoryList();
@@ -2432,7 +2448,7 @@ Output ONLY in this exact format:
       if (!low) return false;
       if (formAgent && formAgent.active) return true;
       if (state.tempAgentMode) return true;
-      return /\b(form|bharo|apply|register|portal|deadline|eligibility|admit card|scholarship|jee|neet|upsc|cuet|plan|steps|step-by-step|email|mail|draft|whatsapp|call)\b/i.test(low);
+      return /\b(form|bharo|apply|register|portal|deadline|eligibility|admit card|scholarship|jee|neet|upsc|cuet|plan|steps|step-by-step|email|mail|draft|whatsapp|call|open|kholo|chalao|wifi|bluetooth|display|battery|sound|settings|setting|accessibility|scroll|click|tap|inspect|agent status|permission)\b/i.test(low);
     }
 
     function startFormFilling({ title, url = "", reason = "", questions = [] }) {
@@ -2518,12 +2534,268 @@ Output ONLY in this exact format:
       }
     }
 
+
+    // =========================================================================
+    // NATIVE ANDROID AGENT COMMAND ROUTER + APPROVE / DENY PERMISSION CARD
+    // =========================================================================
+    const APP_PACKAGES = {
+      whatsapp: 'com.whatsapp',
+      'whatsapp business': 'com.whatsapp.w4b',
+      youtube: 'com.google.android.youtube',
+      chrome: 'com.android.chrome',
+      gmail: 'com.google.android.gm',
+      maps: 'com.google.android.apps.maps',
+      instagram: 'com.instagram.android',
+      telegram: 'org.telegram.messenger',
+      playstore: 'com.android.vending',
+      'play store': 'com.android.vending',
+      settings: 'com.android.settings',
+      calculator: 'com.coloros.calculator',
+      clock: 'com.coloros.alarmclock',
+      files: 'com.coloros.filemanager',
+      github: 'com.github.android'
+    };
+
+    function appendMessage(role, text, persona = state.activePersona) {
+      const p = persona || state.activePersona || 'jarvis';
+      if (!state.chats[p]) state.chats[p] = [];
+      state.chats[p].push({ role, text: String(text || '') });
+      if (typeof saveLocal === 'function') saveLocal();
+      if (typeof renderChatFeed === 'function') renderChatFeed();
+      if (typeof scrollChatToBottom === 'function') scrollChatToBottom();
+    }
+
+    function renderNativeApprovalCard(entry) {
+      const dock = document.getElementById('smart-agent-dock');
+      if (!dock) return;
+      const riskColors = {
+        high_risk: 'border-rose-500/60 bg-rose-950/40 text-rose-200',
+        moderate: 'border-amber-400/50 bg-amber-950/35 text-amber-200',
+        safe: 'border-emerald-400/50 bg-emerald-950/35 text-emerald-200'
+      };
+      const riskLabel = entry.risk === 'high_risk' ? 'HIGH RISK' : (entry.risk === 'moderate' ? 'MODERATE' : 'SAFE');
+      const card = document.createElement('div');
+      card.id = 'native-card-' + entry.id;
+      card.className = 'caspior-agent-card mb-2 border ' + (riskColors[entry.risk] || riskColors.moderate);
+      const summaryText = entry.action.label || JSON.stringify(entry.action);
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <span class="text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-full bg-slate-900/70 border border-white/15">Native Agent &bull; ${riskLabel}</span>
+          <span class="text-[10px] text-slate-300">Permission Gate</span>
+        </div>
+        <div class="text-xs font-semibold text-white mb-1">${summaryText.replace(/</g, '&lt;')}</div>
+        <div class="text-[11px] text-slate-300 mb-2.5">${(entry.reason || '').replace(/</g, '&lt;')}</div>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" data-nat-deny="${entry.id}" class="caspior-agent-btn caspior-agent-btn--secondary text-xs px-3 py-1.5 rounded-xl">Deny</button>
+          <button type="button" data-nat-approve="${entry.id}" class="caspior-agent-btn caspior-agent-btn--primary text-xs px-3.5 py-1.5 rounded-xl">Approve &amp; Run</button>
+        </div>
+      `;
+      dock.prepend(card);
+
+      card.querySelector('[data-nat-deny]').addEventListener('click', () => {
+        if (window.CaspiorNativeBridge) window.CaspiorNativeBridge.deny(entry.id);
+        card.remove();
+        appendMessage('model', 'Task rok diya gaya — permission denied.', state.activePersona);
+      });
+
+      card.querySelector('[data-nat-approve]').addEventListener('click', async () => {
+        const btn = card.querySelector('[data-nat-approve]');
+        btn.disabled = true;
+        btn.textContent = 'Running...';
+        if (typeof setBgProcessing === 'function') setBgProcessing(true);
+        try {
+          const res = await window.CaspiorNativeBridge.approve(entry.id);
+          card.remove();
+          if (res && res.ok) {
+            const msg = (res.result && (res.result.message || (res.result.nodes ? 'Visible items: ' + res.result.nodes.slice(0, 8).map(n => n.text || n.contentDesc).filter(Boolean).join(', ') : ''))) || 'Action complete ho gaya!';
+            appendMessage('model', 'Done: ' + msg, state.activePersona);
+          } else {
+            appendMessage('model', 'Native Agent error: ' + ((res && res.error) || 'Unknown error'), state.activePersona);
+          }
+        } catch (err) {
+          card.remove();
+          appendMessage('model', 'Native Agent error: ' + (err.message || err), state.activePersona);
+        } finally {
+          if (typeof setBgProcessing === 'function') setBgProcessing(false);
+        }
+      });
+    }
+
+    function showNativeStatusCard() {
+      const dock = document.getElementById('smart-agent-dock');
+      if (!dock || !window.CaspiorNativeBridge) return;
+      window.CaspiorNativeBridge.checkPermissions().then(st => {
+        const okIcon = v => v ? '&#10003; ON' : '&#10007; OFF';
+        const card = document.createElement('div');
+        card.className = 'caspior-agent-card mb-2 border border-cyan-400/40';
+        const avail = st.available !== false;
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-cyan-300">Native Agent Status</span>
+            <button type="button" class="text-xs text-slate-400 hover:text-white" onclick="this.closest('.caspior-agent-card').remove()">&times;</button>
+          </div>
+          ${!avail
+            ? `<div class="text-xs text-amber-300">Browser preview mode — native controls sirf Android APK me chalte hain.</div>`
+            : `<div class="text-xs space-y-1 text-slate-200 mb-2.5">
+                <div>Accessibility Enabled: <b>${okIcon(st.accessibilityEnabled)}</b></div>
+                <div>Service Connected: <b>${okIcon(st.accessibilityServiceConnected)}</b></div>
+                <div>Call Permission: <b>${okIcon(st.callPhoneGranted)}</b></div>
+                <div>Overlay Permission: <b>${okIcon(st.overlayGranted)}</b></div>
+                <div>Battery Opt Ignored: <b>${okIcon(st.batteryOptimizationIgnored)}</b></div>
+              </div>
+              <button type="button" class="caspior-agent-btn caspior-agent-btn--primary text-xs px-3 py-1.5 rounded-xl" id="btn-open-acc-settings">Open Accessibility Settings</button>`
+          }
+        `;
+        dock.prepend(card);
+        const ab = card.querySelector('#btn-open-acc-settings');
+        if (ab) ab.addEventListener('click', () => window.CaspiorNativeBridge.openAccessibilitySettings());
+      });
+    }
+
+    function handleNativeAgentCommand(rawText) {
+      if (!window.CaspiorNativeBridge) return false;
+      const t = (rawText || '').trim();
+      const low = t.toLowerCase();
+
+      // Floating rounded-square hologram overlay on home screen
+      if (/\b(background\s+(?:me|pe|par)\s+(?:aao|aa|jao|chalo)|background\s+agent|overlay\s+(?:kholo|on|start|open)|floating\s+(?:box|hologram))\b/i.test(low)) {
+        appendMessage('user', t, state.activePersona);
+        setAutoAgentMode(true);
+        const entry = window.CaspiorNativeBridge.proposeAction({
+          type: 'start_overlay',
+          title: state.activePersona === 'lyra' ? 'LYRA AGENT' : 'CASPIOR AGENT',
+          status: 'Background Ready',
+          label: 'Launch Floating Rounded-Square Agent on Home Screen'
+        });
+        renderNativeApprovalCard(entry);
+        appendMessage('model', 'Home screen pe floating square hologram launch karne ke liye upar Approve dabao.', state.activePersona);
+        return true;
+      }
+
+      if (/\b(overlay\s+(?:band|off|close|hatao)|background\s+se\s+hatao|close\s+overlay)\b/i.test(low)) {
+        appendMessage('user', t, state.activePersona);
+        window.CaspiorNativeBridge.stopOverlay().catch(() => {});
+        appendMessage('model', 'Floating home-screen overlay band kar diya.', state.activePersona);
+        return true;
+      }
+
+      // Status & permissions check
+      if (/\b(agent status|permission check|check permission|native status|accessibility status)\b/i.test(low)) {
+        appendMessage('user', t, state.activePersona);
+        setAutoAgentMode(true);
+        showNativeStatusCard();
+        appendMessage('model', 'Native Agent permission status upar card me check kar lo.', state.activePersona);
+        return true;
+      }
+
+      // Stop all running native actions
+      if (/\b(stop agent|agent stop|native stop)\b/i.test(low)) {
+        appendMessage('user', t, state.activePersona);
+        window.CaspiorNativeBridge.stopAll();
+        appendMessage('model', 'Native Agent ke saare running tasks rok diye.', state.activePersona);
+        return true;
+      }
+
+      // Open system settings
+      const settingMatch = low.match(/\b(wifi|wi-fi|bluetooth|display|battery|sound|accessibility|overlay|app info|settings|setting)\b.*\b(open|kholo|khol|chalao|setting|settings)?\b|\b(open|kholo|khol|chalao)\s+(?:phone\s+(?:ka|ki|ke)\s+)?(wifi|wi-fi|bluetooth|display|battery|sound|accessibility|overlay|app info|settings|setting)\b/i);
+      if (settingMatch) {
+        const keyRaw = (settingMatch[1] || settingMatch[4] || 'general').replace('wi-fi', 'wifi').replace('app info', 'app_info').replace(/^settings?$/, 'general');
+        appendMessage('user', t, state.activePersona);
+        setAutoAgentMode(true);
+        const entry = window.CaspiorNativeBridge.proposeAction({
+          type: 'system_setting',
+          setting: keyRaw,
+          label: `Open System Setting: ${keyRaw.toUpperCase()}`
+        });
+        renderNativeApprovalCard(entry);
+        appendMessage('model', 'Permission card upar aa gaya hai — Approve dabao to setting khol dunga.', state.activePersona);
+        return true;
+      }
+
+      // Open known installed app
+      for (const [name, pkg] of Object.entries(APP_PACKAGES)) {
+        const reApp = new RegExp(`\\b(?:open|kholo|khol|chalao|launch)\\s+${name}\\b|\\b${name}\\s+(?:open|kholo|khol|chalao|launch)\\b`, 'i');
+        if (reApp.test(low)) {
+          appendMessage('user', t, state.activePersona);
+          setAutoAgentMode(true);
+          const entry = window.CaspiorNativeBridge.proposeAction({
+            type: 'open_app',
+            packageName: pkg,
+            label: `Open App: ${name.toUpperCase()} (${pkg})`
+          });
+          renderNativeApprovalCard(entry);
+          appendMessage('model', `${name.toUpperCase()} kholne se pehle permission maang raha hoon — upar Approve ya Deny dabao.`, state.activePersona);
+          return true;
+        }
+      }
+
+      // Simple UI navigation actions (Accessibility required)
+      let uiAct = null;
+      if (/\b(scroll down|neeche scroll)\b/i.test(low)) uiAct = { type: 'ui_action', action: 'scroll', direction: 'down', label: 'Scroll Down' };
+      else if (/\b(scroll up|upar scroll)\b/i.test(low)) uiAct = { type: 'ui_action', action: 'scroll', direction: 'up', label: 'Scroll Up' };
+      else if (/\b(go back|back jao|press back)\b/i.test(low)) uiAct = { type: 'ui_action', action: 'back', label: 'Press Back' };
+      else if (/\b(go home|home screen|home jao)\b/i.test(low)) uiAct = { type: 'ui_action', action: 'home', label: 'Go Home' };
+      else if (/\b(recents|recent apps)\b/i.test(low)) uiAct = { type: 'ui_action', action: 'recents', label: 'Open Recent Apps' };
+      else if (/\b(inspect screen|screen padho|read screen)\b/i.test(low)) uiAct = { type: 'ui_action', action: 'inspect', label: 'Read Visible Screen Text' };
+
+      const clickMatch = t.match(/^(?:click|tap)\s+(.+)$/i);
+      if (clickMatch) uiAct = { type: 'ui_click', action: 'click_text', targetText: clickMatch[1].trim(), label: `Tap "${clickMatch[1].trim()}"` };
+      const typeMatch = t.match(/^type\s+(.+)$/i);
+      if (typeMatch) uiAct = { type: 'ui_input', action: 'input_text', inputText: typeMatch[1].trim(), label: `Type "${typeMatch[1].trim()}"` };
+
+      if (uiAct) {
+        appendMessage('user', t, state.activePersona);
+        setAutoAgentMode(true);
+        const entry = window.CaspiorNativeBridge.proposeAction(uiAct);
+        renderNativeApprovalCard(entry);
+        appendMessage('model', 'Screen action ready hai — upar Approve dabao ya Deny se rok do.', state.activePersona);
+        return true;
+      }
+
+      // Direct WhatsApp command with phone number: "whatsapp 9876543210 hello"
+      const waMatch = t.match(/^whatsapp\s+(\+?\d[\d\s\-]{8,14}\d)\s+([\s\S]+)$/i);
+      if (waMatch) {
+        appendMessage('user', t, state.activePersona);
+        setAutoAgentMode(true);
+        const entry = window.CaspiorNativeBridge.proposeAction({
+          type: 'whatsapp',
+          number: waMatch[1].trim(),
+          message: waMatch[2].trim(),
+          label: `WhatsApp ${waMatch[1].trim()}: "${waMatch[2].trim().slice(0, 40)}"`
+        });
+        renderNativeApprovalCard(entry);
+        appendMessage('model', 'WhatsApp chat kholne se pehle upar confirmation card pe Approve ya Deny dabao.', state.activePersona);
+        return true;
+      }
+
+      // Direct Call command with phone number: "call 9876543210"
+      const callMatch = t.match(/^call\s+(\+?\d[\d\s\-]{7,14}\d)$/i);
+      if (callMatch) {
+        appendMessage('user', t, state.activePersona);
+        setAutoAgentMode(true);
+        const entry = window.CaspiorNativeBridge.proposeAction({
+          type: 'call',
+          number: callMatch[1].trim(),
+          directCall: false,
+          label: `Open Dialer for ${callMatch[1].trim()}`
+        });
+        renderNativeApprovalCard(entry);
+        appendMessage('model', 'Call dialer kholne se pehle upar Approve ya Deny dabao.', state.activePersona);
+        return true;
+      }
+
+      return false;
+    }
+
     async function askActivePersona(userText, fromMic) {
       const cleanInput = userText.trim();
       if (!cleanInput && !state.attachedFile && !state.camStream) return;
 
       // Step-by-step Form Filling Agent (intercepts before normal chat)
       if (formAgent.active && handleFormAnswer(cleanInput)) return;
+
+      // Native Android Agent commands (with explicit Approve/Deny permission card)
+      if (handleNativeAgentCommand(cleanInput)) return;
 
       // Auto Agent ON for tasks/details, OFF for casual chat
       const _autoNeedAgent = detectNeedsAgent(cleanInput);
@@ -2875,10 +3147,10 @@ Output ONLY in this exact format:
           actionBar.classList.add('flex');
         }
         let mood = 'smile';
-        const moodMatch = raw.match(/\[MOOD:(smile|laugh|sad|angry|wink|neutral)\]/i);
+        const moodMatch = raw.match(/\[MOOD\s*:\s*(smile|laugh|sad|angry|wink|neutral)\]/i);
         if (moodMatch) {
           mood = moodMatch[1].toLowerCase();
-          raw = raw.replace(moodMatch[0], '').trim();
+          raw = raw.replace(/\[MOOD\s*:\s*[^\]]+\]/gi, '').trim();
         }
         setMood(mood);
         applyLivingMood(cleanInput, mood);
@@ -4320,6 +4592,12 @@ Output ONLY in this exact format:
     loadMemories();
     syncAppBackground();
     if (window.CaspiorSmartAgent) {
+      if (window.CaspiorNativeBridge) {
+        window.CaspiorNativeBridge.bindEvents({
+          onBlocked: (ev) => appendMessage('model', 'Safety Gate blocked: ' + ((ev && ev.message) || 'Sensitive screen.'), state.activePersona),
+          onStopped: (ev) => console.log('[NativeAgent] stopped:', ev)
+        });
+      }
       window.CaspiorSmartAgent.init({
         container: '#smart-agent-dock',
         persona: state.activePersona || 'jarvis',
