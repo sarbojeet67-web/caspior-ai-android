@@ -25,7 +25,7 @@
     if (type === 'call' || type === 'whatsapp' || type === 'ui_input') {
       return { risk: 'high_risk', reason: 'External contact or typing inside another app requires your approval.' };
     }
-    if (type === 'open_app' || type === 'system_setting' || type === 'ui_click') {
+    if (type === 'open_app' || type === 'system_setting' || type === 'ui_click' || type === 'start_overlay' || type === 'stop_overlay') {
       return { risk: 'moderate', reason: 'Switching apps or tapping UI elements should be confirmed first.' };
     }
     return { risk: 'safe', reason: 'Read-only or non-destructive check.' };
@@ -55,6 +55,8 @@
       return { ok: false, native: false, error: 'Native bridge only runs inside the Caspior Android APK (Chrome preview mode).' };
     }
     const type = String((action && action.type) || '').toLowerCase();
+    if (type === 'start_overlay') return plugin.startOverlay({ title: action.title || 'CASPIOR AGENT', status: action.status || 'Background Active' });
+    if (type === 'stop_overlay') return plugin.stopOverlay();
     if (type === 'open_app') return plugin.openApp({ packageName: action.packageName });
     if (type === 'system_setting') return plugin.openSystemSetting({ setting: action.setting || 'general' });
     if (type === 'call') return plugin.placeCall({ number: action.number, directCall: !!action.directCall, confirmed: true });
@@ -131,6 +133,8 @@
     checkPermissions: checkPermissions,
     openAccessibilitySettings: openAccessibilitySettings,
     stopAll: stopAll,
+    startOverlay: function (opts) { return executeConfirmed(Object.assign({ type: 'start_overlay' }, opts || {})); },
+    stopOverlay: function () { return executeConfirmed({ type: 'stop_overlay' }); },
     bindEvents: bindEvents
   };
 })(window);
