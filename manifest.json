@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Caspior",
-  "short_name": "Caspior",
+  "name": "Caspior AI",
+  "short_name": "Caspior AI",
   "description": "Caspior \u2014 Personal dual-character AI co-pilot (Caspior & Lyra) with time-aware memory, mood auto-switching, human EQ, live world awareness, and Android agent orchestration.",
   "start_url": "/index.html",
   "scope": "/",
