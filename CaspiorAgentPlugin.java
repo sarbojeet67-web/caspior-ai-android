@@ -404,4 +404,52 @@ public class CaspiorAgentPlugin extends Plugin {
             call.reject("StopAll execute karne mein error aaya: " + e.getMessage(), e);
         }
     }
+
+    @PluginMethod
+    public void startOverlay(PluginCall call) {
+        try {
+            Context context = getContext();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
+                Intent perm = new Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + context.getPackageName())
+                );
+                perm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(perm);
+                call.reject("Overlay permission OFF hai. Settings khul gayi hain — allow karke dobara bolo.");
+                return;
+            }
+            String title = call.getString("title", "CASPIOR AGENT");
+            String status = call.getString("status", "Background Active");
+            Intent svc = new Intent(context, CaspiorOverlayService.class);
+            svc.putExtra("title", title);
+            svc.putExtra("status", status);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(svc);
+            } else {
+                context.startService(svc);
+            }
+            JSObject ret = new JSObject();
+            ret.put("started", true);
+            ret.put("message", "Floating hologram box home screen pe launch ho gaya!");
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Overlay launch error: " + e.getMessage(), e);
+        }
+    }
+
+    @PluginMethod
+    public void stopOverlay(PluginCall call) {
+        try {
+            Context context = getContext();
+            Intent svc = new Intent(context, CaspiorOverlayService.class);
+            context.stopService(svc);
+            JSObject ret = new JSObject();
+            ret.put("stopped", true);
+            ret.put("message", "Floating hologram box band ho gaya.");
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Overlay stop error: " + e.getMessage(), e);
+        }
+    }
 }
