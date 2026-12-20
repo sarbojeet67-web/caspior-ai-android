@@ -71,6 +71,14 @@ jobs:
 
           # 2. Copy native Java & Accessibility XML from root OR native-android/
           search_dirs = [Path("."), Path("native-android")]
+          for hfn in ["hologram_lyra.jpg", "hologram_caspior.jpg"]:
+              for sd in search_dirs:
+                  hsrc = sd / hfn
+                  if hsrc.exists():
+                      ddir = res_dir / "drawable"
+                      ddir.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(hsrc, ddir / hfn)
+                      break
           for fn in ["CaspiorAgentPlugin.java", "CaspiorAccessibilityService.java", "CaspiorOverlayService.java", "MainActivity.java"]:
               for sd in search_dirs:
                   src = sd / fn
@@ -162,4 +170,3 @@ jobs:
         with:
           name: Caspior-AI-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          
