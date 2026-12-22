@@ -22,11 +22,12 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: 'gradle'
 
       - name: Install Capacitor & Add Android
         run: |
           mkdir -p www
-          cp -f index.html smart-agent.js native-agent-bridge.js manifest.json sw.js icon-192.png icon-512.png bg-lyra.jpg bg-caspior.jpg bg-agent.jpg www/ 2>/dev/null || true
+          cp -f index.html smart-agent.js native-agent-bridge.js manifest.json sw.js icon-192.png icon-512.png bg-space.jpg www/ 2>/dev/null || true
           npm install
           npx cap add android
           npx cap sync android
@@ -161,9 +162,36 @@ jobs:
 
       - name: Build Debug APK
         run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat << 'GRADLEEOF' > "$HOME/.gradle/init.d/maven-mirror.gradle"
+          allprojects {
+            repositories {
+              all { ArtifactRepository repo ->
+                if (repo instanceof MavenArtifactRepository) {
+                  def url = repo.url.toString()
+                  if (url.startsWith('https://repo.maven.apache.org/maven2') || url.startsWith('https://repo1.maven.org/maven2')) {
+                    repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+                  }
+                }
+              }
+            }
+          }
+          settingsEvaluated { settings ->
+            settings.pluginManagement.repositories {
+              all { ArtifactRepository repo ->
+                if (repo instanceof MavenArtifactRepository) {
+                  def url = repo.url.toString()
+                  if (url.startsWith('https://repo.maven.apache.org/maven2') || url.startsWith('https://repo1.maven.org/maven2')) {
+                    repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+                  }
+                }
+              }
+            }
+          }
+          GRADLEEOF
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon --max-workers=2 || (sleep 15 && ./gradlew assembleDebug --no-daemon --max-workers=2)
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
