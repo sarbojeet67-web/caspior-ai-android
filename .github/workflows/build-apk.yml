@@ -1,5 +1,4 @@
 name: Build Caspior AI APK
-p
 on:
   push:
     branches: [ main, master ]
