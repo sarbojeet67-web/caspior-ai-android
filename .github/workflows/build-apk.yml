@@ -1,5 +1,5 @@
 name: Build Caspior AI APK
-
+p
 on:
   push:
     branches: [ main, master ]
@@ -161,30 +161,43 @@ jobs:
 
       - name: Build Debug APK
         run: |
+          # Replace mavenCentral() across ALL gradle files so ZERO requests hit repo.maven.apache.org (fixes HTTP 429!)
+          python3 - << 'GRPY'
+          from pathlib import Path
+          mirror = "maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }"
+          for root in [Path("android"), Path("node_modules/@capacitor")]:
+              if not root.exists():
+                  continue
+              for gp in root.rglob("*.gradle"):
+                  try:
+                      txt = gp.read_text(encoding="utf-8")
+                      new_txt = txt.replace("mavenCentral()", mirror)
+                      new_txt = new_txt.replace("https://repo.maven.apache.org/maven2/", "https://maven-central.storage-download.googleapis.com/maven2/")
+                      new_txt = new_txt.replace("https://repo1.maven.org/maven2/", "https://maven-central.storage-download.googleapis.com/maven2/")
+                      if new_txt != txt:
+                          gp.write_text(new_txt, encoding="utf-8")
+                          print("Mirrored:", gp)
+                  except Exception as e:
+                      print("Skip:", gp, e)
+          GRPY
           mkdir -p "$HOME/.gradle/init.d"
           cat << 'GRADLEEOF' > "$HOME/.gradle/init.d/maven-mirror.gradle"
-          allprojects {
-            repositories {
-              all { ArtifactRepository repo ->
-                if (repo instanceof MavenArtifactRepository) {
-                  def url = repo.url.toString()
-                  if (url.startsWith('https://repo.maven.apache.org/maven2') || url.startsWith('https://repo1.maven.org/maven2')) {
-                    repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
-                  }
-                }
+          def rewriteRepo = { ArtifactRepository repo ->
+            if (repo instanceof MavenArtifactRepository) {
+              def url = repo.url.toString()
+              if (url.contains('repo.maven.apache.org') || url.contains('repo1.maven.org')) {
+                repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
               }
             }
           }
-          settingsEvaluated { settings ->
-            settings.pluginManagement.repositories {
-              all { ArtifactRepository repo ->
-                if (repo instanceof MavenArtifactRepository) {
-                  def url = repo.url.toString()
-                  if (url.startsWith('https://repo.maven.apache.org/maven2') || url.startsWith('https://repo1.maven.org/maven2')) {
-                    repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
-                  }
-                }
-              }
+          allprojects {
+            buildscript { repositories { all rewriteRepo } }
+            repositories { all rewriteRepo }
+          }
+          gradle.settingsEvaluated { settings ->
+            settings.pluginManagement.repositories { all rewriteRepo }
+            if (settings.hasProperty('dependencyResolutionManagement')) {
+              settings.dependencyResolutionManagement.repositories { all rewriteRepo }
             }
           }
           GRADLEEOF
@@ -197,3 +210,4 @@ jobs:
         with:
           name: Caspior-AI-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          
