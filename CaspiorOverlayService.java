@@ -23,6 +23,7 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -34,6 +35,13 @@ import android.widget.TextView;
 import java.util.Locale;
 import java.util.Random;
 
+/**
+ * Caspior AI — Dynamic Island Pill Overlay (Style 2)
+ * Top-notch sleek horizontal glass pill featuring:
+ *  - Circular live particle hologram of real Caspior / Lyra portrait
+ *  - Animated audio equalizer bars
+ *  - Compact live status text + 1-tap open app + '×' close
+ */
 public class CaspiorOverlayService extends Service {
     public static final String ACTION_STOP = "com.sarbojeet.caspior.STOP_OVERLAY";
     public static final String ACTION_UPDATE = "com.sarbojeet.caspior.UPDATE_OVERLAY";
@@ -42,12 +50,13 @@ public class CaspiorOverlayService extends Service {
     private static final int NOTIF_ID = 4107;
 
     private WindowManager windowManager;
-    private LinearLayout rootBox;
-    private HoloParticleView holoView;
+    private LinearLayout rootPill;
+    private HoloCircleView holoView;
+    private EqualizerView eqView;
     private TextView titleView;
     private TextView statusView;
     private WindowManager.LayoutParams params;
-    private String currentPersona = "lyra";
+    private String currentPersona = "jarvis";
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private volatile boolean isSpeaking = false;
@@ -89,18 +98,21 @@ public class CaspiorOverlayService extends Service {
                         public void onStart(String utteranceId) {
                             isSpeaking = true;
                             if (holoView != null) holoView.setSpeaking(true);
+                            if (eqView != null) eqView.setSpeaking(true);
                         }
 
                         @Override
                         public void onDone(String utteranceId) {
                             isSpeaking = false;
                             if (holoView != null) holoView.setSpeaking(false);
+                            if (eqView != null) eqView.setSpeaking(false);
                         }
 
                         @Override
                         public void onError(String utteranceId) {
                             isSpeaking = false;
                             if (holoView != null) holoView.setSpeaking(false);
+                            if (eqView != null) eqView.setSpeaking(false);
                         }
                     });
                     ttsReady = true;
@@ -116,11 +128,7 @@ public class CaspiorOverlayService extends Service {
         new Handler(Looper.getMainLooper()).post(() -> {
             if (tts != null && ttsReady) {
                 try {
-                    if ("lyra".equalsIgnoreCase(currentPersona)) {
-                        tts.setPitch(1.12f);
-                    } else {
-                        tts.setPitch(0.92f);
-                    }
+                    tts.setPitch("lyra".equalsIgnoreCase(currentPersona) ? 1.12f : 0.92f);
                     tts.speak(text.trim(), TextToSpeech.QUEUE_ADD, null, "caspior_" + System.currentTimeMillis());
                 } catch (Exception ignored) {}
             }
@@ -137,7 +145,7 @@ public class CaspiorOverlayService extends Service {
         if (intent != null && ACTION_SPEAK.equals(intent.getAction())) {
             String speakText = intent.getStringExtra("text");
             if (speakText != null) speakOut(speakText);
-            if (rootBox != null) return START_STICKY;
+            if (rootPill != null) return START_STICKY;
         }
 
         startForegroundSafe();
@@ -156,10 +164,10 @@ public class CaspiorOverlayService extends Service {
         String speakText = intent != null ? intent.getStringExtra("speak") : null;
         boolean isUpdate = intent != null && ACTION_UPDATE.equals(intent.getAction());
 
-        if (rootBox == null) {
-            createOverlayView(
-                    title != null ? title : ("lyra".equals(currentPersona) ? "LYRA" : "CASPIOR"),
-                    status != null ? status : "Background Active"
+        if (rootPill == null) {
+            createDynamicIslandOverlay(
+                    title != null ? title : ("lyra".equals(currentPersona) ? "Lyra" : "Caspior"),
+                    status != null ? status : "Listening..."
             );
         } else {
             applyPersonaTheme(currentPersona, !isUpdate);
@@ -178,7 +186,7 @@ public class CaspiorOverlayService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(
                     CHANNEL_ID,
-                    "Caspior Agent Overlay",
+                    "Caspior Dynamic Island",
                     NotificationManager.IMPORTANCE_LOW
             );
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
@@ -191,8 +199,8 @@ public class CaspiorOverlayService extends Service {
             );
 
             Notification notif = new Notification.Builder(this, CHANNEL_ID)
-                    .setContentTitle("Caspior AI Agent")
-                    .setContentText("Background hologram active on screen")
+                    .setContentTitle("Caspior AI Active")
+                    .setContentText("Dynamic Island hologram overlay running")
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
                     .addAction(new Notification.Action.Builder(null, "Stop", stopPending).build())
                     .setOngoing(true)
@@ -214,12 +222,12 @@ public class CaspiorOverlayService extends Service {
 
     private void applyPersonaTheme(String persona, boolean replayIntro) {
         boolean isLyra = "lyra".equalsIgnoreCase(persona);
-        if (rootBox != null) {
+        if (rootPill != null) {
             GradientDrawable bg = new GradientDrawable();
-            bg.setColor(Color.parseColor("#E6020409"));
-            bg.setCornerRadius(dp(22));
-            bg.setStroke(dp(2), Color.parseColor(isLyra ? "#CCEC4899" : "#CC38BDF8"));
-            rootBox.setBackground(bg);
+            bg.setColor(Color.parseColor("#EB03060E"));
+            bg.setCornerRadius(dp(30));
+            bg.setStroke(dp(1), Color.parseColor(isLyra ? "#D9EC4899" : "#D938BDF8"));
+            rootPill.setBackground(bg);
         }
         if (titleView != null) {
             titleView.setTextColor(Color.parseColor(isLyra ? "#FBCFE8" : "#BAE6FD"));
@@ -227,77 +235,81 @@ public class CaspiorOverlayService extends Service {
         if (holoView != null) {
             holoView.setPersona(persona, loadPersonaBitmap(persona), replayIntro);
         }
+        if (eqView != null) {
+            eqView.setPersona(isLyra);
+        }
     }
 
-    private void createOverlayView(String title, String status) {
+    private void openMainApp() {
+        Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(launch);
+        }
+    }
+
+    private void createDynamicIslandOverlay(String title, String status) {
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
         if (windowManager == null) return;
 
-        rootBox = new LinearLayout(this);
-        rootBox.setOrientation(LinearLayout.VERTICAL);
-        rootBox.setGravity(Gravity.CENTER_HORIZONTAL);
-        rootBox.setPadding(dp(8), dp(8), dp(8), dp(8));
+        rootPill = new LinearLayout(this);
+        rootPill.setOrientation(LinearLayout.HORIZONTAL);
+        rootPill.setGravity(Gravity.CENTER_VERTICAL);
+        rootPill.setPadding(dp(7), dp(6), dp(9), dp(6));
 
-        // Exact square hologram canvas: particles swirl first -> morph into exact Lyra/Caspior image
-        holoView = new HoloParticleView(this);
-        LinearLayout.LayoutParams hvParams = new LinearLayout.LayoutParams(dp(116), dp(116));
-        rootBox.addView(holoView, hvParams);
+        // LEFT: Circular real live particle hologram
+        holoView = new HoloCircleView(this);
+        LinearLayout.LayoutParams hvParams = new LinearLayout.LayoutParams(dp(42), dp(42));
+        rootPill.addView(holoView, hvParams);
+
+        // CENTER: Compact title + equalizer + live status
+        LinearLayout centerCol = new LinearLayout(this);
+        centerCol.setOrientation(LinearLayout.VERTICAL);
+        centerCol.setPadding(dp(9), 0, dp(6), 0);
+        LinearLayout.LayoutParams ccParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
 
         titleView = new TextView(this);
         titleView.setText(title);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        titleView.setGravity(Gravity.CENTER);
-        titleView.setPadding(0, dp(3), 0, 0);
-        rootBox.addView(titleView);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        titleView.setSingleLine(true);
+        topRow.addView(titleView);
+
+        View eqGap = new View(this);
+        topRow.addView(eqGap, new LinearLayout.LayoutParams(dp(6), dp(1)));
+
+        eqView = new EqualizerView(this);
+        topRow.addView(eqView, new LinearLayout.LayoutParams(dp(48), dp(14)));
+
+        centerCol.addView(topRow);
 
         statusView = new TextView(this);
         statusView.setText(status);
         statusView.setTextColor(Color.parseColor("#CBD5E1"));
-        statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-        statusView.setGravity(Gravity.CENTER);
-        statusView.setMaxLines(2);
-        statusView.setPadding(dp(2), dp(1), dp(2), dp(4));
-        rootBox.addView(statusView);
+        statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
+        statusView.setSingleLine(true);
+        statusView.setEllipsize(TextUtils.TruncateAt.END);
+        statusView.setPadding(0, dp(1), 0, 0);
+        centerCol.addView(statusView);
 
-        LinearLayout btnRow = new LinearLayout(this);
-        btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        btnRow.setGravity(Gravity.CENTER);
+        rootPill.addView(centerCol, ccParams);
 
-        TextView openBtn = new TextView(this);
-        openBtn.setText("Open");
-        openBtn.setTextColor(Color.WHITE);
-        openBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-        openBtn.setPadding(dp(9), dp(3), dp(9), dp(3));
-        GradientDrawable obg = new GradientDrawable();
-        obg.setColor(Color.parseColor("#660EA5E9"));
-        obg.setCornerRadius(dp(9));
-        openBtn.setBackground(obg);
-        openBtn.setOnClickListener(v -> {
-            Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
-            if (launch != null) {
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                startActivity(launch);
-            }
-        });
-
-        View spacer = new View(this);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(6), dp(1));
-        btnRow.addView(openBtn);
-        btnRow.addView(spacer, sp);
-
-        TextView stopBtn = new TextView(this);
-        stopBtn.setText("Close");
-        stopBtn.setTextColor(Color.parseColor("#FECDD3"));
-        stopBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-        stopBtn.setPadding(dp(9), dp(3), dp(9), dp(3));
-        GradientDrawable sbg = new GradientDrawable();
-        sbg.setColor(Color.parseColor("#66F43F5E"));
-        sbg.setCornerRadius(dp(9));
-        stopBtn.setBackground(sbg);
-        stopBtn.setOnClickListener(v -> stopSelf());
-        btnRow.addView(stopBtn);
-
-        rootBox.addView(btnRow);
+        // RIGHT: Minimal circular '×' close button
+        TextView closeBtn = new TextView(this);
+        closeBtn.setText("×");
+        closeBtn.setTextColor(Color.parseColor("#E2E8F0"));
+        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        closeBtn.setGravity(Gravity.CENTER);
+        GradientDrawable cbg = new GradientDrawable();
+        cbg.setColor(Color.parseColor("#33FFFFFF"));
+        cbg.setCornerRadius(dp(14));
+        closeBtn.setBackground(cbg);
+        closeBtn.setOnClickListener(v -> stopSelf());
+        LinearLayout.LayoutParams cbParams = new LinearLayout.LayoutParams(dp(26), dp(26));
+        rootPill.addView(closeBtn, cbParams);
 
         applyPersonaTheme(currentPersona, true);
 
@@ -306,19 +318,20 @@ public class CaspiorOverlayService extends Service {
                 : WindowManager.LayoutParams.TYPE_PHONE;
 
         params = new WindowManager.LayoutParams(
-                dp(136),
-                dp(178),
+                dp(276),
+                dp(56),
                 layoutFlag,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 PixelFormat.TRANSLUCENT
         );
-        params.gravity = Gravity.TOP | Gravity.END;
-        params.x = dp(14);
-        params.y = dp(120);
+        params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        params.x = 0;
+        params.y = dp(38); // Positioned sleekly right beneath top camera/status bar
 
-        rootBox.setOnTouchListener(new View.OnTouchListener() {
+        rootPill.setOnTouchListener(new View.OnTouchListener() {
             private int initialX, initialY;
             private float initialTouchX, initialTouchY;
+            private long downTime = 0;
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
@@ -328,12 +341,19 @@ public class CaspiorOverlayService extends Service {
                         initialY = params.y;
                         initialTouchX = event.getRawX();
                         initialTouchY = event.getRawY();
+                        downTime = System.currentTimeMillis();
                         return true;
                     case MotionEvent.ACTION_MOVE:
-                        params.x = initialX + Math.round(initialTouchX - event.getRawX());
-                        params.y = initialY + Math.round(event.getRawY() - initialTouchY);
-                        if (windowManager != null && rootBox != null) {
-                            windowManager.updateViewLayout(rootBox, params);
+                        params.x = initialX + Math.round(event.getRawX() - initialTouchX);
+                        params.y = Math.max(dp(16), initialY + Math.round(event.getRawY() - initialTouchY));
+                        if (windowManager != null && rootPill != null) {
+                            windowManager.updateViewLayout(rootPill, params);
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        float moved = Math.abs(event.getRawX() - initialTouchX) + Math.abs(event.getRawY() - initialTouchY);
+                        if (moved < dp(8) && (System.currentTimeMillis() - downTime) < 300) {
+                            openMainApp();
                         }
                         return true;
                     default:
@@ -342,169 +362,186 @@ public class CaspiorOverlayService extends Service {
             }
         });
 
-        windowManager.addView(rootBox, params);
+        windowManager.addView(rootPill, params);
         if (holoView != null) holoView.startLoop();
+        if (eqView != null) eqView.startLoop();
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
         instance = null;
-        if (holoView != null) {
-            holoView.stopLoop();
-            holoView = null;
-        }
+        if (holoView != null) { holoView.stopLoop(); holoView = null; }
+        if (eqView != null) { eqView.stopLoop(); eqView = null; }
         if (tts != null) {
-            try {
-                tts.stop();
-                tts.shutdown();
-            } catch (Exception ignored) {}
+            try { tts.stop(); tts.shutdown(); } catch (Exception ignored) {}
             tts = null;
         }
-        if (windowManager != null && rootBox != null) {
-            try {
-                windowManager.removeView(rootBox);
-            } catch (Exception ignored) {}
-            rootBox = null;
+        if (windowManager != null && rootPill != null) {
+            try { windowManager.removeView(rootPill); } catch (Exception ignored) {}
+            rootPill = null;
         }
     }
 
     /**
-     * Custom native Canvas view:
-     * 1) Fine particles swirl & converge inside rounded-square box (0 -> 1.9s)
-     * 2) Smoothly morphs/reveals the EXACT Lyra or Caspior dot-hologram portrait (1.9 -> 2.8s)
-     * 3) Holds crisp sharp portrait with gentle breathing/speaking pulse (ZERO blue scanlines!)
+     * Circular real hologram portrait view with converging particles + live speaking ring.
      */
-    private static class HoloParticleView extends View {
-        private static final int PARTICLE_COUNT = 220;
-        private final float[] px = new float[PARTICLE_COUNT];
-        private final float[] py = new float[PARTICLE_COUNT];
+    private static class HoloCircleView extends View {
+        private static final int PARTICLE_COUNT = 72;
         private final float[] ang = new float[PARTICLE_COUNT];
         private final float[] rad = new float[PARTICLE_COUNT];
-        private final float[] sz = new float[PARTICLE_COUNT];
         private final float[] spd = new float[PARTICLE_COUNT];
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint imgPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final Path clipPath = new Path();
-        private final RectF bounds = new RectF();
         private final Handler handler = new Handler(Looper.getMainLooper());
         private Bitmap hologramBitmap;
-        private boolean isLyra = true;
+        private boolean isLyra = false;
         private boolean speaking = false;
         private boolean running = false;
-        private long startTimeMs = 0;
+        private long startMs = 0;
 
-        private final Runnable frameRunnable = new Runnable() {
+        private final Runnable tick = new Runnable() {
             @Override
             public void run() {
                 if (!running) return;
                 invalidate();
-                handler.postDelayed(this, 33); // ~30 fps lightweight on home screen
+                handler.postDelayed(this, 36);
             }
         };
 
-        HoloParticleView(Context ctx) {
+        HoloCircleView(Context ctx) {
             super(ctx);
+            ringPaint.setStyle(Paint.Style.STROKE);
+            ringPaint.setStrokeWidth(3.0f);
             Random rnd = new Random();
             for (int i = 0; i < PARTICLE_COUNT; i++) {
                 ang[i] = rnd.nextFloat() * (float) (Math.PI * 2);
-                rad[i] = 0.25f + rnd.nextFloat() * 0.85f;
-                sz[i] = 1.4f + rnd.nextFloat() * 2.2f;
-                spd[i] = 0.9f + rnd.nextFloat() * 1.4f;
-                px[i] = rnd.nextFloat();
-                py[i] = rnd.nextFloat();
+                rad[i] = 0.25f + rnd.nextFloat() * 0.72f;
+                spd[i] = 1.0f + rnd.nextFloat() * 1.6f;
             }
         }
 
-        void setPersona(String persona, Bitmap bmp, boolean replayIntro) {
+        void setPersona(String persona, Bitmap bmp, boolean replay) {
             this.isLyra = "lyra".equalsIgnoreCase(persona);
             this.hologramBitmap = bmp;
-            if (replayIntro || startTimeMs == 0) {
-                startTimeMs = System.currentTimeMillis();
-            }
+            if (replay || startMs == 0) startMs = System.currentTimeMillis();
             invalidate();
         }
 
-        void setSpeaking(boolean speaking) {
-            this.speaking = speaking;
-        }
+        void setSpeaking(boolean speaking) { this.speaking = speaking; }
 
         void startLoop() {
             if (running) return;
             running = true;
-            if (startTimeMs == 0) startTimeMs = System.currentTimeMillis();
-            handler.post(frameRunnable);
+            if (startMs == 0) startMs = System.currentTimeMillis();
+            handler.post(tick);
         }
 
         void stopLoop() {
             running = false;
-            handler.removeCallbacks(frameRunnable);
+            handler.removeCallbacks(tick);
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
-            float w = getWidth();
-            float h = getHeight();
+            float w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) return;
+            float cx = w * 0.5f, cy = h * 0.5f;
+            float r = Math.min(w, h) * 0.45f;
+            float elapsed = (System.currentTimeMillis() - startMs) / 1000f;
 
-            float corner = Math.min(w, h) * 0.16f;
-            bounds.set(0, 0, w, h);
+            float conv = Math.min(1f, elapsed / 1.4f);
+            float imgAlpha = Math.min(1f, Math.max(0f, (elapsed - 0.9f) / 0.8f));
+            float pAlpha = 1f - Math.min(1f, Math.max(0f, (elapsed - 1.3f) / 0.7f));
+
             clipPath.reset();
-            clipPath.addRoundRect(bounds, corner, corner, Path.Direction.CW);
-
+            clipPath.addCircle(cx, cy, r, Path.Direction.CW);
             canvas.save();
             canvas.clipPath(clipPath);
-            // Pure obsidian background matching exact dot-portrait backdrop
             canvas.drawColor(Color.parseColor("#020409"));
 
-            float elapsed = (System.currentTimeMillis() - startTimeMs) / 1000f;
-            float cx = w * 0.5f;
-            float cy = h * 0.5f;
-
-            // Phase progress:
-            // 0.0 -> 1.8s : fine particles swirl & converge into center face silhouette
-            // 1.4 -> 2.6s : exact Lyra/Caspior dot hologram fades in crisply as particles settle
-            float converge = Math.min(1f, Math.max(0f, elapsed / 1.8f));
-            float smoothConv = 1f - (1f - converge) * (1f - converge);
-            float imgAlpha = Math.min(1f, Math.max(0f, (elapsed - 1.35f) / 1.15f));
-            float particleAlpha = 1f - Math.min(1f, Math.max(0f, (elapsed - 1.8f) / 0.9f));
-
-            // Draw exact sharp hologram bitmap with subtle breathing/speaking scale
             if (hologramBitmap != null && imgAlpha > 0.01f) {
-                float pulse = speaking
-                        ? (1f + 0.032f * (float) Math.abs(Math.sin(elapsed * 8.5f)))
-                        : (1f + 0.012f * (float) Math.sin(elapsed * 2.2f));
-                float drawW = w * pulse;
-                float drawH = h * pulse;
-                RectF dst = new RectF(cx - drawW * 0.5f, cy - drawH * 0.5f, cx + drawW * 0.5f, cy + drawH * 0.5f);
+                float pulse = speaking ? (1f + 0.055f * (float) Math.abs(Math.sin(elapsed * 9.0f))) : (1f + 0.018f * (float) Math.sin(elapsed * 2.4f));
+                float dw = w * pulse, dh = h * pulse;
+                RectF dst = new RectF(cx - dw * 0.5f, cy - dh * 0.5f, cx + dw * 0.5f, cy + dh * 0.5f);
                 imgPaint.setAlpha(Math.round(imgAlpha * 255));
                 canvas.drawBitmap(hologramBitmap, null, dst, imgPaint);
             }
 
-            // Draw converging fine particles (intro morph phase)
-            if (particleAlpha > 0.02f) {
-                int baseR = isLyra ? 244 : 56;
-                int baseG = isLyra ? 114 : 189;
-                int baseB = isLyra ? 182 : 248;
+            if (pAlpha > 0.02f) {
+                int br = isLyra ? 249 : 125;
+                int bg = isLyra ? 168 : 211;
+                int bb = isLyra ? 212 : 252;
+                paint.setColor(Color.argb(Math.round(pAlpha * 230), br, bg, bb));
                 for (int i = 0; i < PARTICLE_COUNT; i++) {
-                    float theta = ang[i] + elapsed * spd[i] * (2.6f - smoothConv * 1.4f);
-                    float maxR = Math.min(w, h) * 0.52f;
-                    float targetR = maxR * (0.14f + 0.24f * rad[i]);
-                    float currentR = (maxR * (0.55f + 0.55f * rad[i])) * (1f - smoothConv) + targetR * smoothConv;
-                    float x = cx + (float) Math.cos(theta) * currentR;
-                    float y = cy + (float) Math.sin(theta) * currentR;
-                    int a = Math.round(particleAlpha * (i % 3 == 0 ? 255 : 195));
-                    if (i % 4 == 0) {
-                        paint.setColor(Color.argb(a, 240, 249, 255));
-                    } else {
-                        paint.setColor(Color.argb(a, baseR, baseG, baseB));
-                    }
-                    canvas.drawRect(x - sz[i] * 0.5f, y - sz[i] * 0.5f, x + sz[i] * 0.5f, y + sz[i] * 0.5f, paint);
+                    float th = ang[i] + elapsed * spd[i] * 1.9f;
+                    float cr = r * (0.85f * (1f - conv) + 0.25f * rad[i] * conv);
+                    float x = cx + (float) Math.cos(th) * cr;
+                    float y = cy + (float) Math.sin(th) * cr;
+                    canvas.drawCircle(x, y, (i % 3 == 0) ? 1.8f : 1.1f, paint);
                 }
             }
-
             canvas.restore();
+
+            // Thin glowing outer ring
+            float rp = speaking ? (0.65f + 0.35f * (float) Math.abs(Math.sin(elapsed * 8.0f))) : 0.78f;
+            ringPaint.setColor(isLyra
+                    ? Color.argb(Math.round(rp * 230), 236, 72, 153)
+                    : Color.argb(Math.round(rp * 230), 56, 189, 248));
+            canvas.drawCircle(cx, cy, r + 1.5f, ringPaint);
+        }
+    }
+
+    /**
+     * Sleek live animated equalizer wave bars inside the Dynamic Island pill.
+     */
+    private static class EqualizerView extends View {
+        private static final int BARS = 9;
+        private final Paint barPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Handler handler = new Handler(Looper.getMainLooper());
+        private boolean isLyra = false;
+        private boolean speaking = false;
+        private boolean running = false;
+        private float t = 0f;
+
+        private final Runnable tick = new Runnable() {
+            @Override
+            public void run() {
+                if (!running) return;
+                t += speaking ? 0.26f : 0.08f;
+                invalidate();
+                handler.postDelayed(this, 45);
+            }
+        };
+
+        EqualizerView(Context ctx) {
+            super(ctx);
+            barPaint.setStrokeCap(Paint.Cap.ROUND);
+        }
+
+        void setPersona(boolean isLyra) { this.isLyra = isLyra; invalidate(); }
+        void setSpeaking(boolean speaking) { this.speaking = speaking; }
+        void startLoop() { if (!running) { running = true; handler.post(tick); } }
+        void stopLoop() { running = false; handler.removeCallbacks(tick); }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            float w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            float gap = w / (BARS + 1);
+            barPaint.setStrokeWidth(Math.max(2.5f, gap * 0.42f));
+            barPaint.setColor(isLyra ? Color.parseColor("#F9A8D4") : Color.parseColor("#7DD3FC"));
+            for (int i = 0; i < BARS; i++) {
+                float amp = speaking
+                        ? (0.28f + 0.72f * (float) Math.abs(Math.sin(t + i * 0.65f)))
+                        : (0.18f + 0.24f * (float) Math.abs(Math.sin(t + i * 0.55f)));
+                float bh = Math.max(3f, h * amp);
+                float x = gap * (i + 1);
+                float cy = h * 0.5f;
+                canvas.drawLine(x, cy - bh * 0.5f, x, cy + bh * 0.5f, barPaint);
+            }
         }
     }
 }
