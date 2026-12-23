@@ -9,11 +9,11 @@
   const STORAGE_PREFIX = 'caspior_agent_';
   const PROXY_URL = 'https://nyx-lyra-api.sanju-ai.workers.dev';
   const MODEL_FALLBACK_ORDER = [
+    'gemini-2.5-flash',
+    'gemini-2.5-flash-lite',
     'gemini-3.5-flash-lite',
     'gemini-3.6-flash',
-    'gemini-3.8-flash',
-    'gemini-2.5-flash',
-    'gemini-2.5-flash-lite'
+    'gemini-3.8-flash'
   ];
 
   const STORAGE_KEYS = {
@@ -201,7 +201,7 @@
     persona: 'jarvis',
     agentMode: false,
     processing: false,
-    timeoutMs: 18000,
+    timeoutMs: 9000,
     container: null,
     boundContainers: new WeakSet(),
     activePlan: null,
