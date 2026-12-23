@@ -1,4 +1,5 @@
 name: Build Caspior AI APK
+
 on:
   push:
     branches: [ main, master ]
@@ -156,6 +157,18 @@ jobs:
               m = m.replace("</application>", services + "\n    </application>", 1)
 
           mp.write_text(m)
+
+          # 5. Dark #020409 native Android launch window (eliminates white splash flash completely!)
+          stp = res_dir / "values" / "styles.xml"
+          if stp.exists():
+              st = stp.read_text()
+              if "windowBackground" not in st:
+                  st = st.replace(
+                      "</style>",
+                      '        <item name="android:windowBackground">#020409</item>\n        <item name="android:statusBarColor">#020409</item>\n        <item name="android:navigationBarColor">#020409</item>\n    </style>',
+                      1
+                  )
+                  stp.write_text(st)
           PYEOF
 
       - name: Build Debug APK
@@ -209,4 +222,3 @@ jobs:
         with:
           name: Caspior-AI-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          
