@@ -736,8 +736,9 @@ public class CaspiorAgentPlugin extends Plugin {
                 call.resolve(new JSObject().put("spoken", false));
                 return;
             }
+            String reqVoice = call.getString("voiceName", "");
             CaspiorOverlayService svc = CaspiorOverlayService.getInstance();
-            if (svc != null) {
+            if (svc != null && TextUtils.isEmpty(reqVoice)) {
                 svc.speakOut(text);
                 call.resolve(new JSObject().put("spoken", true).put("via", "overlay_tts"));
                 return;
@@ -766,8 +767,23 @@ public class CaspiorAgentPlugin extends Plugin {
     }
 
     @PluginMethod
+    @PluginMethod
+    public void stopSpeech(PluginCall call) {
+        try {
+            if (pluginTts != null) {
+                pluginTts.stop();
+            }
+            call.resolve(new JSObject().put("stopped", true));
+        } catch (Exception e) {
+            call.resolve(new JSObject().put("stopped", false));
+        }
+    }
+
     public void stopAll(PluginCall call) {
         try {
+            if (pluginTts != null) {
+                try { pluginTts.stop(); } catch (Exception ignored) {}
+            }
             CaspiorAccessibilityService service = CaspiorAccessibilityService.getInstance();
             if (service != null) {
                 service.stopAllActions("Stopped by user.");
@@ -868,4 +884,94 @@ public class CaspiorAgentPlugin extends Plugin {
             call.reject("Overlay stop error: " + e.getMessage(), e);
         }
     }
+
+    @PluginMethod
+    public void scheduleTask(PluginCall call) {
+        try {
+            String title = call.getString("title", "").trim();
+            String note = call.getString("note", "Tap to open Caspior AI and execute.");
+            Long triggerAtMs = call.getLong("triggerAtMs", 0L);
+            if (TextUtils.isEmpty(title) || triggerAtMs == null || triggerAtMs <= System.currentTimeMillis() + 2000L) {
+                call.resolve(new JSObject().put("ok", false).put("error", "Valid title aur future date/time zaroori hai."));
+                return;
+            }
+            Context ctx = getContext();
+            String taskId = "task_" + System.currentTimeMillis();
+            android.content.SharedPreferences prefs = ctx.getSharedPreferences("caspior_tasks", Context.MODE_PRIVATE);
+            org.json.JSONArray arr = new org.json.JSONArray(prefs.getString("list", "[]"));
+            JSONObject obj = new JSONObject();
+            obj.put("id", taskId);
+            obj.put("title", title);
+            obj.put("note", note);
+            obj.put("triggerAtMs", triggerAtMs);
+            arr.put(obj);
+            prefs.edit().putString("list", arr.toString()).apply();
+
+            android.app.AlarmManager am = (android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            Intent it = new Intent(ctx, CaspiorTaskAlarmReceiver.class);
+            it.putExtra("taskId", taskId);
+            it.putExtra("title", title);
+            it.putExtra("note", note);
+            int pFlags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                pFlags |= android.app.PendingIntent.FLAG_IMMUTABLE;
+            }
+            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(ctx, Math.abs(taskId.hashCode()), it, pFlags);
+            if (am != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                } else {
+                    am.set(android.app.AlarmManager.RTC_WAKEUP, triggerAtMs, pi);
+                }
+            }
+            call.resolve(new JSObject().put("ok", true).put("id", taskId).put("triggerAtMs", triggerAtMs));
+        } catch (Exception e) {
+            call.resolve(new JSObject().put("ok", false).put("error", e.getMessage()));
+        }
+    }
+
+    @PluginMethod
+    public void listScheduledTasks(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            android.content.SharedPreferences prefs = ctx.getSharedPreferences("caspior_tasks", Context.MODE_PRIVATE);
+            org.json.JSONArray raw = new org.json.JSONArray(prefs.getString("list", "[]"));
+            JSArray out = new JSArray();
+            for (int i = 0; i < raw.length(); i++) {
+                out.put(raw.getJSONObject(i));
+            }
+            call.resolve(new JSObject().put("ok", true).put("tasks", out));
+        } catch (Exception e) {
+            call.resolve(new JSObject().put("ok", false).put("tasks", new JSArray()));
+        }
+    }
+
+    @PluginMethod
+    public void cancelScheduledTask(PluginCall call) {
+        try {
+            String taskId = call.getString("id", "");
+            Context ctx = getContext();
+            android.content.SharedPreferences prefs = ctx.getSharedPreferences("caspior_tasks", Context.MODE_PRIVATE);
+            org.json.JSONArray raw = new org.json.JSONArray(prefs.getString("list", "[]"));
+            org.json.JSONArray keep = new org.json.JSONArray();
+            for (int i = 0; i < raw.length(); i++) {
+                JSONObject o = raw.getJSONObject(i);
+                if (!taskId.equals(o.optString("id"))) keep.put(o);
+            }
+            prefs.edit().putString("list", keep.toString()).apply();
+
+            android.app.AlarmManager am = (android.app.AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+            Intent it = new Intent(ctx, CaspiorTaskAlarmReceiver.class);
+            int pFlags = android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                pFlags |= android.app.PendingIntent.FLAG_IMMUTABLE;
+            }
+            android.app.PendingIntent pi = android.app.PendingIntent.getBroadcast(ctx, Math.abs(taskId.hashCode()), it, pFlags);
+            if (am != null) am.cancel(pi);
+            call.resolve(new JSObject().put("ok", true).put("id", taskId));
+        } catch (Exception e) {
+            call.resolve(new JSObject().put("ok", false).put("error", e.getMessage()));
+        }
+    }
+
 }
