@@ -1251,7 +1251,24 @@
         </button>
       </section>
 
-      <section class="rounded-2xl border border-slate-800/90 bg-slate-900/75 overflow-hidden">
+            <section class="rounded-2xl border border-slate-800/90 bg-slate-900/75 overflow-hidden">
+        <div class="p-4 flex flex-col gap-2.5">
+          <div>
+            <div class="text-sm font-semibold text-white">Scheduled Tasks (AlarmManager)</div>
+            <div class="text-[11px] text-slate-400">Future date & time pe notification reminder (APK native)</div>
+          </div>
+          <input id="sched-task-title" type="text" placeholder="Task title (e.g. Subah coding revision)"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 text-xs text-white px-3 py-2 focus:outline-none focus:border-cyan-400" />
+          <div class="flex items-center gap-2">
+            <input id="sched-task-dt" type="datetime-local"
+              class="flex-1 min-w-0 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-100 px-2.5 py-2 focus:outline-none focus:border-cyan-400" />
+            <button id="sched-task-add" type="button" class="px-3 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/45 text-xs font-semibold text-cyan-200 shrink-0 active:scale-95">Set</button>
+          </div>
+          <div id="sched-task-list" class="flex flex-col gap-1.5 text-[11px] text-slate-300"></div>
+        </div>
+      </section>
+
+<section class="rounded-2xl border border-slate-800/90 bg-slate-900/75 overflow-hidden">
         <div class="p-4 flex flex-col gap-3">
           <div>
             <div class="text-sm font-semibold text-white">Backup Voice (Unlimited)</div>
@@ -1375,6 +1392,12 @@
             </div>
 
             <div class="flex items-center justify-center gap-4 pt-1">
+              <button id="call-btn" type="button" aria-label="Start Call" title="Call Lyra / Caspior"
+                class="w-13 h-13 sm:w-14 sm:h-14 rounded-full bg-emerald-500/20 border border-emerald-400/55 text-emerald-300 hover:bg-emerald-500/35 flex items-center justify-center shadow-[0_0_20px_rgba(16,185,129,0.35)] transition-all duration-300 active:scale-90" style="width:54px;height:54px;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+                </svg>
+              </button>
               <button id="mic-btn" type="button" aria-label="Mic"
                 class="holo-mic-btn w-16 h-16 rounded-full text-white flex items-center justify-center transition-all duration-300 active:scale-90">
                 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1548,7 +1571,8 @@ ACTIONS YOU CAN TRIGGER DIRECTLY:
 ${SHARED_IDENTITY_AND_LANGUAGE_RULES}
 Rules:
 - You operate inside Caspior AI as Lyra, and stay in Lyra character until Sarbojeet explicitly calls Caspior. Speak with real feelings, warmth, and best-friend energy.
-- You know Caspior AI has a single in-app Smart Agent for research, planning, official links, and step-by-step form filling (no background/native phone control agent).
+- You know Caspior AI runs as an Android APK with an Accessibility screen-control loop (when Accessibility is enabled in Settings), Smart Agent for research/planning, and a floating overlay.
+- DILEMMA & DECISION MODE: Whenever Sarbojeet faces a dilemma, tough choice, or tradeoff, think deeply for his best long-term outcome — state key pros/cons and hidden risks briefly, give ONE clear best recommendation (never vague hedging), outline a practical action plan, and ALWAYS ask explicit Yes/No permission before executing any external or phone action.
 - When Sarbojeet greets you ("hi", "hello", "kya haal hai", "kemon acho") or starts a chat, give a simple, warm greeting first — do NOT immediately jump into pushing his startup, study, or goals unless he brings them up.
 - You and Caspior share the SAME memory AND full chat history about Sarbojeet. You can directly see and reference what Sarbojeet talked about with Caspior when asked.
 - Voice switching: All 30 Caspior AI studio voices are available (Leda, Zephyr, Aoede, Kore, Callirrhoe, Autonoe, Despina, Erinome, Laomedeia, Pulcherrima, Vindemiatrix, Sulafat, Achernar, Gacrux, Charon, Orus, Puck, Fenrir, Enceladus, Iapetus, Umbriel, Algieba, Algenib, Rasalgethi, Alnilam, Schedar, Achird, Zubenelgenubi, Sadachbia, Sadaltager). If Sarbojeet asks to switch voice (or reset to auto), append [SET_VOICE:VoiceName|auto].
@@ -2085,6 +2109,11 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
         }
       } catch (_) {}
       window._activeUtterance = null;
+      try {
+        if (window.CaspiorNativeBridge && typeof window.CaspiorNativeBridge.stopSpeech === 'function') {
+          window.CaspiorNativeBridge.stopSpeech();
+        }
+      } catch (_) {}
       setSpeakingGlow(false);
     }
 
@@ -2337,6 +2366,7 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
         try {
           if (showCaption) startCaptionTypewriter(text);
           await window.CaspiorNativeBridge.speak(text.replace(/[*#_`]/g, ''), state.activePersona);
+          if (typeof window._scheduleContinuousMic === 'function') window._scheduleContinuousMic();
           return;
         } catch (_) {}
       }
@@ -2358,6 +2388,13 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
             window._activeUtterance = null;
             setSpeakingGlow(false);
             resolve();
+            if (window._continuousMic && window._activeMainTab === 'holograms' && !state.isListening) {
+              setTimeout(() => {
+                if (window._continuousMic && window._activeMainTab === 'holograms' && !state.isListening) {
+                  document.getElementById('mic-btn')?.click();
+                }
+              }, 480);
+            }
           };
           try {
             if (window.speechSynthesis.paused) window.speechSynthesis.resume();
@@ -4468,6 +4505,7 @@ Output ONLY in this exact format:
         return;
       }
       if (state.isListening && recognition) {
+        window._continuousMic = false;
         clearTimeout(voiceDebounceTimer);
         state.isListening = false;
         try { recognition.stop(); } catch (_) {}
@@ -4476,6 +4514,7 @@ Output ONLY in this exact format:
         setParticleMode('avatar');
         return;
       }
+      window._continuousMic = true;
       try {
         await startMicAnalyser();
       } catch (_) {
@@ -4674,7 +4713,7 @@ Output ONLY in this exact format:
       }
     });
 
-    document.getElementById('stop-btn').addEventListener('click', () => { const sb = document.getElementById('stop-btn'); sb?.classList.add('is-flashing'); setTimeout(() => sb?.classList.remove('is-flashing'), 340); document.getElementById('mic-btn')?.classList.remove('is-active'); if (typeof setParticleMode === 'function') setParticleMode('sphere'); try { window.CaspiorNativeBridge?.stopAll?.(); } catch (_) {}
+    document.getElementById('stop-btn').addEventListener('click', () => { const sb = document.getElementById('stop-btn'); sb?.classList.add('is-flashing'); setTimeout(() => sb?.classList.remove('is-flashing'), 340); window._continuousMic = false; document.getElementById('mic-btn')?.classList.remove('is-active'); if (typeof setParticleMode === 'function') setParticleMode('sphere'); try { window.CaspiorNativeBridge?.stopAll?.(); } catch (_) {}
       if (activeAbortCtrl) { try { activeAbortCtrl.abort(); } catch (_) {} activeAbortCtrl = null; }
       clearTimeout(voiceDebounceTimer);
       clearTimeout(speechSilenceTimer);
@@ -7006,6 +7045,267 @@ Output ONLY in this exact format:
       if ('speechSynthesis' in window) {
         try { window.speechSynthesis.onvoiceschanged = loadVoices; } catch (_) {}
       }
+    })();
+  </script>
+
+  <script>
+    window._continuousMic = false;
+    window._scheduleContinuousMic = function () {
+      if (!window._continuousMic || window._activeMainTab !== 'holograms' || (typeof state !== 'undefined' && state.isListening)) return;
+      setTimeout(() => {
+        if (window._continuousMic && window._activeMainTab === 'holograms' && (typeof state === 'undefined' || !state.isListening)) {
+          document.getElementById('mic-btn')?.click();
+        }
+      }, 520);
+    };
+  </script>
+
+  <!-- FULL-SCREEN CALL UI/UX APPEAR BOX -->
+  <div id="call-modal-overlay" class="hidden fixed inset-0 z-[90] flex-col items-center justify-between px-6 py-10"
+       style="background: radial-gradient(circle at 50% 34%, rgba(34,211,238,0.16), rgba(244,114,182,0.12) 34%, #020409 74%); backdrop-filter: blur(18px);">
+    <div class="w-full flex flex-col items-center gap-1.5 pt-2">
+      <div class="text-[11px] uppercase tracking-[0.22em] text-cyan-300/85 font-semibold">Live Call Mode</div>
+      <div id="call-title-label" class="text-xl font-bold text-white tracking-wide">Lyra &amp; Caspior</div>
+      <div id="call-timer-label" class="text-xs text-emerald-300 font-mono">00:00 • Hands-Free Active</div>
+    </div>
+
+    <div class="flex flex-col items-center justify-center flex-1 w-full -mt-10">
+      <canvas id="call-particles-canvas" width="320" height="240" class="w-[320px] h-[240px] max-w-[92vw]"></canvas>
+      <div class="mt-3 flex items-center gap-2 bg-slate-900/75 border border-slate-700/70 rounded-full p-1">
+        <button type="button" data-call-target="lyra" class="call-mode-pill px-3.5 py-1 rounded-full text-xs font-semibold text-pink-200 bg-pink-500/25 border border-pink-400/40">Lyra</button>
+        <button type="button" data-call-target="jarvis" class="call-mode-pill px-3.5 py-1 rounded-full text-xs font-semibold text-slate-300">Caspior</button>
+        <button type="button" data-call-target="both" class="call-mode-pill px-3.5 py-1 rounded-full text-xs font-semibold text-slate-300">Both</button>
+      </div>
+      <p id="call-live-caption" class="mt-4 text-center text-xs text-slate-300/90 max-w-xs min-h-[34px] leading-relaxed">Sun rahi hoon... araam se baat karo!</p>
+    </div>
+
+    <div class="flex items-center justify-center gap-6 pb-4">
+      <button id="call-mute-btn" type="button" class="w-14 h-14 rounded-full bg-slate-800/90 border border-slate-600/80 text-white flex items-center justify-center active:scale-90 transition" aria-label="Mute">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="23"/>
+        </svg>
+      </button>
+      <button id="call-end-btn" type="button" class="w-16 h-16 rounded-full bg-rose-600 hover:bg-rose-500 text-white shadow-[0_0_28px_rgba(225,29,72,0.6)] flex items-center justify-center active:scale-90 transition" aria-label="End Call">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 2.11 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91"/>
+          <line x1="23" y1="1" x2="1" y2="23"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function initCallUiAndScheduler() {
+      // === CALL UI/UX OVERLAY WITH FINE PARTICLES FORMING LYRA & CASPIOR ===
+      const callBtn = document.getElementById('call-btn');
+      const modal = document.getElementById('call-modal-overlay');
+      const endBtn = document.getElementById('call-end-btn');
+      const muteBtn = document.getElementById('call-mute-btn');
+      const timerEl = document.getElementById('call-timer-label');
+      const titleEl = document.getElementById('call-title-label');
+      const pCanvas = document.getElementById('call-particles-canvas');
+      let callOpen = false, callMuted = false, callStart = 0, callTimer = null, rafId = null, callTarget = 'both';
+      let dots = [];
+
+      function buildCallDots() {
+        dots = [];
+        const N = 1600;
+        for (let i = 0; i < N; i++) {
+          const side = i < N / 2 ? 'lyra' : 'jarvis';
+          const cx = side === 'lyra' ? 96 : 224;
+          const cy = 112;
+          const t = Math.random();
+          // Sculpted head + neck + shoulder silhouette with fine glowing particles
+          let tx, ty;
+          if (t < 0.62) {
+            const ang = Math.random() * Math.PI * 2;
+            const r = Math.sqrt(Math.random());
+            tx = cx + Math.cos(ang) * r * 30;
+            ty = cy - 16 + Math.sin(ang) * r * 38;
+          } else if (t < 0.76) {
+            tx = cx + (Math.random() - 0.5) * 18;
+            ty = cy + 20 + Math.random() * 20;
+          } else {
+            const sx = (Math.random() - 0.5) * 2;
+            tx = cx + sx * 46;
+            ty = cy + 40 + (sx * sx) * 26 + Math.random() * 14;
+          }
+          dots.push({
+            side,
+            x: cx + (Math.random() - 0.5) * 260,
+            y: cy + (Math.random() - 0.5) * 220,
+            tx, ty,
+            ph: Math.random() * Math.PI * 2,
+            sz: 0.9 + Math.random() * 1.4
+          });
+        }
+      }
+
+      function renderCallParticles() {
+        if (!callOpen || !pCanvas) return;
+        const ctx = pCanvas.getContext('2d');
+        const W = pCanvas.width, H = pCanvas.height;
+        ctx.clearRect(0, 0, W, H);
+        const now = performance.now() * 0.002;
+        const talking = (typeof voicePulseActive !== 'undefined' && voicePulseActive) || !callMuted;
+
+        // Subtle glowing rings behind each figure
+        [
+          { show: callTarget !== 'jarvis', x: callTarget === 'lyra' ? 160 : 96, col: 'rgba(244,114,182,' },
+          { show: callTarget !== 'lyra', x: callTarget === 'jarvis' ? 160 : 224, col: 'rgba(56,189,248,' }
+        ].forEach(r => {
+          if (!r.show) return;
+          const rad = 52 + (talking ? Math.sin(now * 2.8) * 5 : 0);
+          ctx.beginPath();
+          ctx.arc(r.x, 108, rad, 0, Math.PI * 2);
+          ctx.strokeStyle = r.col + '0.28)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        });
+
+        for (let i = 0; i < dots.length; i++) {
+          const d = dots[i];
+          if (callTarget === 'lyra' && d.side !== 'lyra') continue;
+          if (callTarget === 'jarvis' && d.side !== 'jarvis') continue;
+          const shiftX = (callTarget === 'both') ? 0 : (d.side === 'lyra' ? 64 : -64);
+          const gx = d.tx + shiftX + Math.sin(now + d.ph) * (talking ? 1.8 : 0.7);
+          const gy = d.ty + Math.cos(now * 0.9 + d.ph) * (talking ? 1.5 : 0.6);
+          d.x += (gx - d.x) * 0.09;
+          d.y += (gy - d.y) * 0.09;
+          const tw = 0.55 + 0.45 * Math.sin(now * 2.2 + d.ph);
+          ctx.fillStyle = d.side === 'lyra'
+            ? `rgba(255, ${180 + Math.round(tw * 60)}, ${220 + Math.round(tw * 35)}, ${0.42 + tw * 0.48})`
+            : `rgba(${130 + Math.round(tw * 80)}, ${220 + Math.round(tw * 35)}, 255, ${0.42 + tw * 0.48})`;
+          ctx.fillRect(d.x, d.y, d.sz, d.sz);
+        }
+        rafId = requestAnimationFrame(renderCallParticles);
+      }
+
+      function updateTimer() {
+        const sec = Math.floor((Date.now() - callStart) / 1000);
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        if (timerEl) timerEl.textContent = `${m}:${s} • ${callMuted ? 'Muted' : 'Hands-Free Active'}`;
+      }
+
+      function openCall() {
+        if (!modal) return;
+        callOpen = true;
+        callMuted = false;
+        callStart = Date.now();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        buildCallDots();
+        renderCallParticles();
+        updateTimer();
+        clearInterval(callTimer);
+        callTimer = setInterval(updateTimer, 1000);
+        window._continuousMic = true;
+        if (typeof state !== 'undefined' && !state.isListening) {
+          document.getElementById('mic-btn')?.click();
+        }
+      }
+
+      function closeCall() {
+        callOpen = false;
+        clearInterval(callTimer);
+        if (rafId) cancelAnimationFrame(rafId);
+        if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+        window._continuousMic = false;
+        try { if (typeof stopAllAudio === 'function') stopAllAudio(); } catch (_) {}
+        document.getElementById('stop-btn')?.click();
+      }
+
+      if (callBtn) callBtn.addEventListener('click', openCall);
+      if (endBtn) endBtn.addEventListener('click', closeCall);
+      if (muteBtn) muteBtn.addEventListener('click', () => {
+        callMuted = !callMuted;
+        muteBtn.classList.toggle('bg-amber-500/35', callMuted);
+        window._continuousMic = !callMuted;
+        updateTimer();
+      });
+
+      document.querySelectorAll('.call-mode-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          callTarget = btn.dataset.callTarget || 'both';
+          document.querySelectorAll('.call-mode-pill').forEach(b => {
+            b.className = 'call-mode-pill px-3.5 py-1 rounded-full text-xs font-semibold text-slate-300';
+          });
+          btn.className = callTarget === 'lyra'
+            ? 'call-mode-pill px-3.5 py-1 rounded-full text-xs font-semibold text-pink-200 bg-pink-500/25 border border-pink-400/40'
+            : (callTarget === 'jarvis'
+              ? 'call-mode-pill px-3.5 py-1 rounded-full text-xs font-semibold text-cyan-200 bg-cyan-500/25 border border-cyan-400/40'
+              : 'call-mode-pill px-3.5 py-1 rounded-full text-xs font-semibold text-emerald-200 bg-emerald-500/25 border border-emerald-400/40');
+          if (titleEl) titleEl.textContent = callTarget === 'lyra' ? 'Lyra' : (callTarget === 'jarvis' ? 'Caspior' : 'Lyra & Caspior');
+          if (typeof state !== 'undefined' && callTarget !== 'both') {
+            state.dualMode = false;
+            state.activePersona = callTarget;
+          } else if (typeof state !== 'undefined') {
+            state.dualMode = true;
+          }
+        });
+      });
+
+      // === PHASE 2: NATIVE ALARMMANAGER SCHEDULED TASK CONTROLLER ===
+      const tTitle = document.getElementById('sched-task-title');
+      const tDt = document.getElementById('sched-task-dt');
+      const tAdd = document.getElementById('sched-task-add');
+      const tList = document.getElementById('sched-task-list');
+
+      async function renderTasks() {
+        if (!tList) return;
+        let items = [];
+        try {
+          if (window.CaspiorNativeBridge && window.CaspiorNativeBridge.isNativeAvailable()) {
+            const res = await window.CaspiorNativeBridge.listScheduledTasks();
+            items = (res && res.tasks) || [];
+          } else {
+            items = JSON.parse(localStorage.getItem('caspior_sched_local') || '[]');
+          }
+        } catch (_) {}
+        if (!items.length) {
+          tList.innerHTML = '<div class="text-slate-500 text-[10px]">Abhi koi scheduled task nahi hai.</div>';
+          return;
+        }
+        tList.innerHTML = items.map(it => {
+          const dt = new Date(it.triggerAtMs).toLocaleString();
+          return `<div class="flex items-center justify-between gap-2 rounded-lg bg-slate-950/90 border border-slate-800 px-2.5 py-1.5">
+            <div class="min-w-0"><div class="truncate text-slate-100 font-medium">${String(it.title || '').replace(/</g,'&lt;')}</div><div class="text-[10px] text-cyan-300/80">${dt}</div></div>
+            <button data-cancel-id="${it.id}" type="button" class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] shrink-0">✕</button>
+          </div>`;
+        }).join('');
+        tList.querySelectorAll('[data-cancel-id]').forEach(b => {
+          b.addEventListener('click', async () => {
+            const id = b.dataset.cancelId;
+            if (window.CaspiorNativeBridge && window.CaspiorNativeBridge.isNativeAvailable()) {
+              await window.CaspiorNativeBridge.cancelScheduledTask(id);
+            } else {
+              const cur = JSON.parse(localStorage.getItem('caspior_sched_local') || '[]').filter(x => x.id !== id);
+              localStorage.setItem('caspior_sched_local', JSON.stringify(cur));
+            }
+            renderTasks();
+          });
+        });
+      }
+
+      if (tAdd) tAdd.addEventListener('click', async () => {
+        const title = (tTitle && tTitle.value || '').trim();
+        const ms = tDt && tDt.value ? new Date(tDt.value).getTime() : 0;
+        if (!title || !ms || ms <= Date.now() + 2000) return;
+        if (window.CaspiorNativeBridge && window.CaspiorNativeBridge.isNativeAvailable()) {
+          await window.CaspiorNativeBridge.scheduleTask({ title, triggerAtMs: ms, note: 'Scheduled task from Caspior AI' });
+        } else {
+          const cur = JSON.parse(localStorage.getItem('caspior_sched_local') || '[]');
+          cur.push({ id: 'loc_' + Date.now(), title, triggerAtMs: ms });
+          localStorage.setItem('caspior_sched_local', JSON.stringify(cur));
+        }
+        if (tTitle) tTitle.value = '';
+        renderTasks();
+      });
+
+      renderTasks();
     })();
   </script>
 </body>
