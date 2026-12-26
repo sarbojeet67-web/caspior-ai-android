@@ -643,6 +643,28 @@ public class CaspiorAgentPlugin extends Plugin {
         }
     }
 
+
+    @PluginMethod
+    public void getScreenSnapshot(PluginCall call) {
+        CaspiorAccessibilityService svc = CaspiorAccessibilityService.getInstance();
+        if (svc == null) {
+            JSObject err = new JSObject();
+            err.put("ok", false);
+            err.put("error", "Accessibility Service OFF hai. Settings -> Accessibility -> Caspior AI ON karo.");
+            call.resolve(err);
+            return;
+        }
+        JSONObject snap = svc.getScreenSnapshot();
+        try {
+            call.resolve(JSObject.fromJSONObject(snap));
+        } catch (Exception e) {
+            JSObject err = new JSObject();
+            err.put("ok", false);
+            err.put("error", e.getMessage());
+            call.resolve(err);
+        }
+    }
+
     @PluginMethod
     public void performUiAction(PluginCall call) {
         try {
@@ -681,6 +703,30 @@ public class CaspiorAgentPlugin extends Plugin {
         }
     }
 
+
+    @PluginMethod
+    public void listVoices(PluginCall call) {
+        JSArray arr = new JSArray();
+        try {
+            if (pluginTts != null && pluginTtsReady && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                for (android.speech.tts.Voice v : pluginTts.getVoices()) {
+                    if (v == null || v.getLocale() == null) continue;
+                    String loc = v.getLocale().toLanguageTag();
+                    if (loc.startsWith("hi") || loc.startsWith("en-IN") || loc.startsWith("en-US") || loc.startsWith("en-GB") || loc.startsWith("bn")) {
+                        JSObject o = new JSObject();
+                        o.put("name", v.getName());
+                        o.put("lang", loc);
+                        o.put("quality", v.getQuality());
+                        arr.put(o);
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        JSObject ret = new JSObject();
+        ret.put("voices", arr);
+        call.resolve(ret);
+    }
+
     @PluginMethod
     public void speakNative(PluginCall call) {
         try {
@@ -697,7 +743,18 @@ public class CaspiorAgentPlugin extends Plugin {
                 return;
             }
             if (pluginTts != null && pluginTtsReady) {
-                pluginTts.setPitch("lyra".equalsIgnoreCase(persona) ? 1.12f : 0.92f);
+                String voiceName = call.getString("voiceName", "");
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && !TextUtils.isEmpty(voiceName)) {
+                    try {
+                        for (android.speech.tts.Voice v : pluginTts.getVoices()) {
+                            if (voiceName.equals(v.getName())) {
+                                pluginTts.setVoice(v);
+                                break;
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                }
+                pluginTts.setPitch("lyra".equalsIgnoreCase(persona) ? 1.10f : 0.92f);
                 pluginTts.speak(text.trim(), TextToSpeech.QUEUE_ADD, null, "cap_" + System.currentTimeMillis());
                 call.resolve(new JSObject().put("spoken", true).put("via", "plugin_tts"));
                 return;
