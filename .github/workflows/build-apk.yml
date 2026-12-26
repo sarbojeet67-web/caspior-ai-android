@@ -112,6 +112,8 @@ jobs:
               '    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />',
               '    <uses-permission android:name="android.permission.CALL_PHONE" />',
               '    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />',
+              '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />',
+              '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />',
               '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
               '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />',
           ])
@@ -150,6 +152,7 @@ jobs:
               '                android:name="android.accessibilityservice"',
               '                android:resource="@xml/caspior_accessibility_config" />',
               '        </service>',
+              '        <receiver android:name="com.sarbojeet.caspior.CaspiorTaskAlarmReceiver" android:exported="false" />',
               '        <service',
               '            android:name="com.sarbojeet.caspior.CaspiorOverlayService"',
               '            android:exported="false"',
