@@ -1250,6 +1250,29 @@
           <span id="settings-agent-pill" class="px-3 py-1 rounded-full bg-slate-800 border border-slate-600 text-slate-300 text-[11px] font-bold shrink-0">OFF</span>
         </button>
       </section>
+
+      <section class="rounded-2xl border border-slate-800/90 bg-slate-900/75 overflow-hidden">
+        <div class="p-4 flex flex-col gap-3">
+          <div>
+            <div class="text-sm font-semibold text-white">Backup Voice (Unlimited)</div>
+            <div class="text-[11px] text-slate-400">Sirf tab chalegi jab Cloud TTS fail ho (Hologram / Voice / Debate)</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-medium text-pink-300 w-14 shrink-0">Lyra</span>
+            <select id="fb-voice-lyra" class="flex-1 min-w-0 rounded-xl bg-slate-950 border border-pink-500/35 text-xs text-slate-100 px-2.5 py-2 focus:outline-none focus:border-pink-400">
+              <option value="">Auto Best (Unlimited)</option>
+            </select>
+            <button id="fb-test-lyra" type="button" class="px-3 py-2 rounded-xl bg-pink-500/20 border border-pink-400/40 text-xs font-medium text-pink-200 shrink-0 active:scale-95">Test</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-medium text-cyan-300 w-14 shrink-0">Caspior</span>
+            <select id="fb-voice-jarvis" class="flex-1 min-w-0 rounded-xl bg-slate-950 border border-cyan-500/35 text-xs text-slate-100 px-2.5 py-2 focus:outline-none focus:border-cyan-400">
+              <option value="">Auto Best (Unlimited)</option>
+            </select>
+            <button id="fb-test-jarvis" type="button" class="px-3 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-xs font-medium text-cyan-200 shrink-0 active:scale-95">Test</button>
+          </div>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -2140,6 +2163,14 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
     function pickFallbackVoice(persona, langPref = null) {
       const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
       if (!voices.length) return null;
+      try {
+        const pKey = persona === 'lyra' ? 'lyra' : 'jarvis';
+        const saved = localStorage.getItem('caspior_fb_voice_' + pKey) || '';
+        if (saved) {
+          const hit = voices.find(v => v.name === saved);
+          if (hit) return hit;
+        }
+      } catch (_) {}
       const langRe = langPref === 'bn-IN' ? /bn-IN|bn/i : (langPref === 'hi-IN' ? /hi-IN|en-IN/i : /en-IN|hi-IN/i);
       if (persona === 'lyra') {
         return voices.find(v => langRe.test(v.lang) && !/\bmale\b|ravi|hemant|prabhat/i.test(v.name))
@@ -3638,12 +3669,22 @@ Output ONLY in this exact format:
       // DIRECT execution (NO permission popup card when the user explicitly ordered it!)
       if (steps.length === 1) {
         const s = steps[0];
-        if (s.say) window.CaspiorNativeBridge.speak(s.say, state.activePersona);
-        appendMessage('model', `Samajh gaya — ${s.label} chala raha hoon!`, state.activePersona);
         window.CaspiorNativeBridge.executeDirect(s).then((res) => {
-          if (res && res.ok === false && res.error) {
-            appendMessage('model', `⚠️ ${res.error}`, state.activePersona);
+          const failed = (res && (res.ok === false || res.opened === false || res.error));
+          if (failed) {
+            const errTxt = (res && res.error) ? res.error : `${s.label} execute nahi ho paya.`;
+            appendMessage('model', `⚠️ ${errTxt}`, state.activePersona);
+            if (window._activeMainTab !== 'chat') {
+              window.CaspiorNativeBridge.speak(`Sorry, ${s.label} nahi ho paya.`, state.activePersona);
+            }
+          } else {
+            appendMessage('model', `✅ Done — ${s.label}`, state.activePersona);
+            if (s.say && window._activeMainTab !== 'chat') {
+              window.CaspiorNativeBridge.speak(s.say, state.activePersona);
+            }
           }
+        }).catch((err) => {
+          appendMessage('model', `⚠️ ${(err && err.message) || 'Action fail ho gaya.'}`, state.activePersona);
         });
       } else {
         const summary = steps.map((s, i) => `${i + 1}. ${s.label}`).join('\n');
@@ -3675,6 +3716,30 @@ Output ONLY in this exact format:
     async function askActivePersona(userText, fromMic) {
       const cleanInput = userText.trim();
       if (!cleanInput && !state.attachedFile && !state.camStream) return;
+
+      // Real multi-step AI screen-control trigger (Android APK only, with Accessibility ON)
+      if (window.CaspiorNativeBridge && window.CaspiorNativeBridge.isNativeAvailable() && !state.attachedFile && !state.camStream) {
+        const isScreenTask = /\b(screen pe|screen par|tap karo|click karo|daba do|dabao|scroll karo|and play|aur play|chala do|bajao|ke andar|khol ke|khol kar)\b/i.test(cleanInput);
+        if (isScreenTask) {
+          appendMessage('user', cleanInput, state.activePersona);
+          appendMessage('model', 'Screen padh ke step-by-step try kar raha hoon...', state.activePersona);
+          const loopRes = await window.CaspiorNativeBridge.runAutonomousScreenLoop(cleanInput, {
+            persona: state.activePersona,
+            proxyUrl: (typeof PROXY_URL === 'string' && PROXY_URL) || 'https://nyx-lyra-api.sanju-ai.workers.dev',
+            maxSteps: 6,
+            onStatus: (st) => {
+              const vc = document.getElementById('voice-caption');
+              if (vc) vc.textContent = st;
+            }
+          });
+          const msg = loopRes && loopRes.ok
+            ? `✅ ${loopRes.message || 'Kaam ho gaya!'}`
+            : (loopRes && loopRes.needsApproval ? `⚠️ Approval chahiye: ${loopRes.reason}` : `⚠️ ${(loopRes && loopRes.error) || 'Screen task ruk gaya.'}`);
+          appendMessage('model', msg, state.activePersona);
+          if (fromMic && window._activeMainTab !== 'chat') window.CaspiorNativeBridge.speak(msg.replace(/[✅⚠️]/g, ''), state.activePersona);
+          return;
+        }
+      }
 
       // Step-by-step Form Filling Agent (intercepts before normal chat)
       if (formAgent.active && handleFormAnswer(cleanInput)) return;
@@ -6155,7 +6220,7 @@ Output ONLY in this exact format:
           vec3 colB = texture2D(uTexB, gUV).rgb;
           vec3 col = mix(colA, colB, clamp(uBlend, 0.0, 1.0));
           float luma = dot(col, vec3(0.299, 0.587, 0.114));
-          float edgeFade = smoothstep(0.52, 0.47, length(vUV - 0.5));
+          float edgeFade = smoothstep(0.54, 0.47, length(vUV - 0.5));
           float bgCut = smoothstep(0.008, 0.045, luma);
           vec3 holoCol = col;
           float pulse = 1.0; // Fixed realistic lighting — zero message/voice flash!
@@ -6172,7 +6237,7 @@ Output ONLY in this exact format:
         attribute float aSeed;
         attribute float aLuma;
         attribute vec3 aCol;
-        uniform float uTime, uMorph, uRotX, uRotY, uScale, uAspect, uDpr, uVoice;
+        uniform float uTime, uMorph, uEmoWave, uRotX, uRotY, uScale, uAspect, uDpr, uVoice;
         uniform vec2 uCenter;
         uniform float uSmile, uMouthOpen, uBrowR, uBrowF, uBlink, uWink;
         varying vec3 vCol;
@@ -6189,7 +6254,8 @@ Output ONLY in this exact format:
           float swirlAng = (1.0 - ease) * 3.8 + aSeed * 6.2831;
           float swirlRad = sin(ease * 3.14159) * 0.14;
           vec3 swirl = vec3(cos(swirlAng) * swirlRad, sin(swirlAng) * swirlRad * 0.85, cos(swirlAng * 0.7) * swirlRad * 0.5);
-          vec3 pos = mix(sp, fPos, ease) + swirl;
+          vec3 emoRipple = vec3(cos(aSeed * 31.4 + uTime * 7.0), sin(aSeed * 27.1 + uTime * 6.0), 0.3) * (uEmoWave * 0.011);
+          vec3 pos = mix(sp, fPos, ease) + swirl + emoRipple;
 
           float cy = cos(uRotY), sy = sin(uRotY);
           vec3 r1 = vec3(pos.x * cy + pos.z * sy, pos.y, -pos.x * sy + pos.z * cy);
@@ -6207,7 +6273,7 @@ Output ONLY in this exact format:
           float centerClear = smoothstep(0.14, 0.36, length(aUV - vec2(0.50, 0.45)));
           vCol = mix(aCol * 1.05, vec3(0.96, 0.98, 1.0), isStar * 0.45);
           float edgeFade = mix(1.0, smoothstep(0.495, 0.36, length(aUV - 0.5)), ease);
-          float settledSparkle = 0.0;
+          float settledSparkle = uEmoWave * (0.34 + twinkle * 0.36) * smoothstep(0.06, 0.35, aLuma);
           vAlpha = baseVis * edgeFade * mix(0.72, settledSparkle, ease);
           gl_PointSize = (mix(1.85, 1.05 + isStar * 0.85, ease)) * uDpr * persp * 1.25;
         }
@@ -6401,7 +6467,7 @@ Output ONLY in this exact format:
       }
       const emoTexLyra = loadEmoTexMap(assetLyra.tex, (window._HOLO_EMO_FRAMES && window._HOLO_EMO_FRAMES.lyra) || {});
       const emoTexCaspior = loadEmoTexMap(assetCaspior.tex, (window._HOLO_EMO_FRAMES && window._HOLO_EMO_FRAMES.jarvis) || {});
-      let _prevTexKey = 'lyra:neutral', _currTexKey = 'lyra:neutral', _texBlend = 1.0;
+      let _prevTexKey = 'lyra:neutral', _currTexKey = 'lyra:neutral', _texBlend = 1.0, _emoWaveGlobal = 0.0;
 
       function resizeGL() {
         const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -6417,7 +6483,7 @@ Output ONLY in this exact format:
       const mU = {};
       ['uTex','uTexB','uBlend','uGaze','uTime','uRotX','uRotY','uScale','uAspect','uCenter','uSmile','uMouthOpen','uBrowR','uBrowF','uBlink','uWink','uVoice','uAlpha','uTint'].forEach(k => mU[k] = gl.getUniformLocation(meshProg, k));
       const pU = {};
-      ['uTime','uMorph','uRotX','uRotY','uScale','uAspect','uCenter','uDpr','uSmile','uMouthOpen','uBrowR','uBrowF','uBlink','uWink','uVoice'].forEach(k => pU[k] = gl.getUniformLocation(ptsProg, k));
+      ['uTime','uMorph','uEmoWave','uRotX','uRotY','uScale','uAspect','uCenter','uDpr','uSmile','uMouthOpen','uBrowR','uBrowF','uBlink','uWink','uVoice'].forEach(k => pU[k] = gl.getUniformLocation(ptsProg, k));
 
       let glTime = 0, emoSmile = 0, emoOpen = 0, emoBR = 0, emoBF = 0, emoWink = 0;
       let tR = 0.22, tG = 0.74, tB = 0.97;
@@ -6499,7 +6565,7 @@ Output ONLY in this exact format:
         // Exact fit inside HUD circle diameter (hudR = baseSize * 0.45)
         const _basePx = Math.min(window.innerWidth * 0.90, Math.max(276, Math.min(_sr.width, _sr.height) * 1.15));
         const _hudDiaNdcY = ((_basePx * 0.86) / Math.max(1, window.innerHeight)) * 2.0;
-        const scale = _hudDiaNdcY * 2.68;
+        const scale = _hudDiaNdcY * 2.18;
 
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
@@ -6517,7 +6583,10 @@ Output ONLY in this exact format:
             _currTexKey = _wantKey;
             _texBlend = 0.0;
           }
-          _texBlend = Math.min(1.0, _texBlend + 0.065);
+          _texBlend = Math.min(1.0, _texBlend + 0.024);
+          const _easeBlend = _texBlend * _texBlend * (3.0 - 2.0 * _texBlend);
+          const _emoWave = Math.sin(_easeBlend * Math.PI);
+          _emoWaveGlobal = _emoWave;
           const _pickT = (key) => {
             const parts = key.split(':');
             const mp = parts[0] === 'lyra' ? emoTexLyra : emoTexCaspior;
@@ -6535,7 +6604,7 @@ Output ONLY in this exact format:
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, meshIdxBuf);
           gl.uniform1i(mU.uTex, 0);
           gl.uniform1i(mU.uTexB, 1);
-          gl.uniform1f(mU.uBlend, _texBlend);
+          gl.uniform1f(mU.uBlend, _easeBlend);
           gl.uniform2f(mU.uGaze, _gazeX, _gazeY);
           gl.uniform1f(mU.uTime, glTime);
           gl.uniform1f(mU.uRotX, rotX);
@@ -6543,7 +6612,7 @@ Output ONLY in this exact format:
           gl.uniform1f(mU.uScale, scale);
           gl.uniform1f(mU.uAspect, aspect);
           const _breathY = Math.sin(glTime * 1.1) * 0.012;
-          gl.uniform2f(mU.uCenter, _ncx + Math.sin(glTime * 0.42) * 0.008, _ncy + _breathY);
+          gl.uniform2f(mU.uCenter, _ncx + Math.sin(glTime * 0.42) * 0.008, _ncy - 0.02 + _breathY);
           gl.uniform1f(mU.uSmile, emoSmile);
           gl.uniform1f(mU.uMouthOpen, emoOpen);
           gl.uniform1f(mU.uBrowR, emoBR);
@@ -6566,6 +6635,7 @@ Output ONLY in this exact format:
         bindAttr(ptsProg, 'aCol', asset.pColBuf, 3);
         gl.uniform1f(pU.uTime, glTime);
         gl.uniform1f(pU.uMorph, morph);
+        gl.uniform1f(pU.uEmoWave, _emoWaveGlobal);
         gl.uniform1f(pU.uRotX, rotX);
         gl.uniform1f(pU.uRotY, rotY);
         gl.uniform1f(pU.uScale, scale);
@@ -6857,6 +6927,85 @@ Output ONLY in this exact format:
         });
       }
       drawWave();
+    })();
+  </script>
+
+  <script>
+    (function initBackupVoicePicker() {
+      const selL = document.getElementById('fb-voice-lyra');
+      const selJ = document.getElementById('fb-voice-jarvis');
+      const testL = document.getElementById('fb-test-lyra');
+      const testJ = document.getElementById('fb-test-jarvis');
+      if (!selL || !selJ) return;
+
+      function populate(list) {
+        const cleaned = (list || []).filter(v => v && v.name);
+        cleaned.sort((a, b) => {
+          const aHi = /^(hi|en-IN)/i.test(a.lang || '') ? 0 : 1;
+          const bHi = /^(hi|en-IN)/i.test(b.lang || '') ? 0 : 1;
+          if (aHi !== bHi) return aHi - bHi;
+          return (b.quality || 0) - (a.quality || 0);
+        });
+        [
+          { el: selL, key: 'caspior_fb_voice_lyra' },
+          { el: selJ, key: 'caspior_fb_voice_jarvis' }
+        ].forEach(({ el, key }) => {
+          let saved = '';
+          try { saved = localStorage.getItem(key) || ''; } catch (_) {}
+          el.innerHTML = '<option value="">Auto Best (Unlimited)</option>';
+          cleaned.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v.name;
+            opt.textContent = `${v.name.slice(0, 26)} (${v.lang || ''})`;
+            if (v.name === saved) opt.selected = true;
+            el.appendChild(opt);
+          });
+        });
+      }
+
+      async function loadVoices() {
+        try {
+          if (window.CaspiorNativeBridge && window.CaspiorNativeBridge.isNativeAvailable()) {
+            const res = await window.CaspiorNativeBridge.listVoices();
+            if (res && Array.isArray(res.voices) && res.voices.length) {
+              populate(res.voices);
+              return;
+            }
+          }
+        } catch (_) {}
+        if ('speechSynthesis' in window) {
+          populate(window.speechSynthesis.getVoices() || []);
+        }
+      }
+
+      selL.addEventListener('change', () => { try { localStorage.setItem('caspior_fb_voice_lyra', selL.value); } catch (_) {} });
+      selJ.addEventListener('change', () => { try { localStorage.setItem('caspior_fb_voice_jarvis', selJ.value); } catch (_) {} });
+
+      function testPersona(persona, sel) {
+        const sample = persona === 'lyra'
+          ? 'Hey Sanju, main Lyra hoon — ye meri backup voice hai!'
+          : 'Main Caspior hoon — backup voice ready hai.';
+        if (window.CaspiorNativeBridge && window.CaspiorNativeBridge.isNativeAvailable()) {
+          window.CaspiorNativeBridge.speak(sample, persona, sel.value || '');
+        } else if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(sample);
+          const v = (window.speechSynthesis.getVoices() || []).find(x => x.name === sel.value);
+          if (v) u.voice = v;
+          u.lang = (v && v.lang) || 'hi-IN';
+          u.pitch = persona === 'lyra' ? 1.10 : 0.92;
+          window.speechSynthesis.speak(u);
+        }
+      }
+
+      if (testL) testL.addEventListener('click', () => testPersona('lyra', selL));
+      if (testJ) testJ.addEventListener('click', () => testPersona('jarvis', selJ));
+
+      loadVoices();
+      setTimeout(loadVoices, 1200);
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.onvoiceschanged = loadVoices; } catch (_) {}
+      }
     })();
   </script>
 </body>

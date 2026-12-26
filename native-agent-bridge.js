@@ -27,13 +27,18 @@
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
-  async function speak(text, persona) {
+  async function speak(text, persona, voiceName) {
     const clean = String(text || '').trim();
     if (!clean) return { spoken: false };
+    const pKey = (persona === 'lyra') ? 'lyra' : 'jarvis';
+    let savedVoice = voiceName || '';
+    if (!savedVoice) {
+      try { savedVoice = global.localStorage.getItem('caspior_fb_voice_' + pKey) || ''; } catch (_) {}
+    }
     const plugin = getPlugin();
     if (plugin && typeof plugin.speakNative === 'function') {
       try {
-        return await plugin.speakNative({ text: clean, persona: persona || 'lyra' });
+        return await plugin.speakNative({ text: clean, persona: pKey, voiceName: savedVoice });
       } catch (_) {}
     }
     try {
@@ -281,12 +286,130 @@
     return subs;
   }
 
+
+  /**
+   * Real Autonomous AI Screen-Control Loop (read screen -> AI decides 1 action -> execute -> repeat).
+   * Safety: Stops immediately on sensitive payment/buy/delete/transfer prompts and asks user.
+   */
+  let _screenLoopAbort = false;
+  async function runAutonomousScreenLoop(goal, opts) {
+    const plugin = getPlugin();
+    if (!plugin) {
+      return { ok: false, error: 'Screen control sirf Caspior Android APK mein chalta hai.' };
+    }
+    const o = opts || {};
+    const persona = o.persona || 'lyra';
+    const maxSteps = Math.min(8, Math.max(2, o.maxSteps || 6));
+    const proxyUrl = o.proxyUrl || 'https://nyx-lyra-api.sanju-ai.workers.dev';
+    const model = o.model || 'gemini-2.5-flash';
+    const onStatus = typeof o.onStatus === 'function' ? o.onStatus : function () {};
+
+    _screenLoopAbort = false;
+    const perms = await checkPermissions().catch(() => ({}));
+    if (perms && perms.accessibilityEnabled === false) {
+      return { ok: false, needsAccessibility: true, error: 'Pehle Settings -> Accessibility -> Caspior AI ON karo.' };
+    }
+
+    try {
+      await executeDirect({ type: 'start_overlay', persona: persona, status: 'Reading screen...', goHome: false });
+    } catch (_) {}
+
+    const history = [];
+    const SENSITIVE_RE = /\b(pay|payment|buy|purchase|order now|transfer|send money|upi|delete account|erase|factory reset|uninstall)\b/i;
+
+    for (let step = 1; step <= maxSteps; step++) {
+      if (_screenLoopAbort) return { ok: false, stopped: true, error: 'Stopped by user.' };
+      let snap = { ok: false, packageName: '', nodes: [] };
+      try {
+        snap = await plugin.getScreenSnapshot();
+      } catch (e) {
+        return { ok: false, error: 'Screen read error: ' + ((e && e.message) || e) };
+      }
+      if (!snap || !snap.ok) {
+        return { ok: false, error: (snap && snap.error) || 'Accessibility service ready nahi hai.' };
+      }
+
+      const nodesText = JSON.stringify((snap.nodes || []).slice(0, 50));
+      const prompt = [
+        'You are an Android UI automation planner.',
+        'User Goal: ' + goal,
+        'Step: ' + step + '/' + maxSteps,
+        'Current App Package: ' + (snap.packageName || 'unknown'),
+        'Recent Actions: ' + JSON.stringify(history.slice(-4)),
+        'Visible UI Nodes: ' + nodesText,
+        'Return ONLY valid JSON (no markdown):',
+        '{"action":"open_app"|"click_text"|"input_text"|"scroll"|"back"|"home"|"done"|"ask_user","appName":"","targetText":"","inputText":"","direction":"down","reason":"short hinglish status"}',
+        'SAFETY: If the next step involves paying, buying, deleting, sending messages, or transferring money, return action="ask_user" with reason.'
+      ].join('\n');
+
+      let plan = null;
+      try {
+        const res = await fetch(proxyUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Nyx-App': '1' },
+          body: JSON.stringify({
+            model: model,
+            payload: {
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              generationConfig: { temperature: 0.1 }
+            }
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        const raw = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [])
+          .map(p => p.text || '').join('').trim();
+        const jm = raw.match(/\{[\s\S]*\}/);
+        if (jm) plan = JSON.parse(jm[0]);
+      } catch (e) {
+        return { ok: false, error: 'AI planner unreachable: ' + ((e && e.message) || 'network error') };
+      }
+
+      if (!plan || !plan.action) {
+        return { ok: false, error: 'AI planner se valid next step nahi mila.' };
+      }
+
+      const act = String(plan.action).toLowerCase();
+      const reason = String(plan.reason || act).slice(0, 60);
+      onStatus('Step ' + step + '/' + maxSteps + ': ' + reason);
+      try { await executeDirect({ type: 'update_overlay', persona: persona, status: reason }); } catch (_) {}
+
+      if (act === 'done') {
+        return { ok: true, done: true, steps: history, message: reason || 'Task complete!' };
+      }
+      if (act === 'ask_user' || SENSITIVE_RE.test(String(plan.targetText || '') + ' ' + String(plan.reason || ''))) {
+        return { ok: false, needsApproval: true, reason: reason, pendingAction: plan };
+      }
+
+      let execRes = null;
+      if (act === 'open_app') {
+        execRes = await executeDirect({ type: 'open_app', appName: plan.appName || plan.targetText || '' });
+      } else if (act === 'click_text') {
+        execRes = await plugin.performUiAction({ action: 'click_text', targetText: plan.targetText || '' });
+      } else if (act === 'input_text') {
+        execRes = await plugin.performUiAction({ action: 'input_text', targetText: plan.targetText || '', inputText: plan.inputText || '' });
+      } else if (act === 'scroll') {
+        execRes = await plugin.performUiAction({ action: 'scroll', direction: plan.direction || 'down' });
+      } else if (act === 'back' || act === 'home') {
+        execRes = await plugin.performUiAction({ action: act });
+      }
+      history.push({ step: step, action: act, target: plan.targetText || plan.appName || '', ok: !(execRes && execRes.ok === false) });
+      await sleep(1400);
+    }
+    return { ok: true, done: false, steps: history, message: 'Max steps complete — screen check kar lo.' };
+  }
+
+  function stopScreenLoop() {
+    _screenLoopAbort = true;
+    return stopAll();
+  }
+
   global.CaspiorNativeBridge = {
     version: '2.0.0',
     isNativeAvailable: isNativeAvailable,
     executeDirect: executeDirect,
     runTaskChain: runTaskChain,
     speak: speak,
+    listVoices: function () { const p = getPlugin(); return (p && typeof p.listVoices === 'function') ? p.listVoices() : Promise.resolve({ voices: [] }); },
     askVoiceConfirmation: askVoiceConfirmation,
     evaluateRisk: evaluateRisk,
     proposeAction: proposeAction,
@@ -296,6 +419,9 @@
     checkPermissions: checkPermissions,
     openAccessibilitySettings: openAccessibilitySettings,
     stopAll: stopAll,
+    runAutonomousScreenLoop: runAutonomousScreenLoop,
+    stopScreenLoop: stopScreenLoop,
+    getScreenSnapshot: function () { const p = getPlugin(); return p ? p.getScreenSnapshot() : Promise.resolve({ ok: false, error: 'Android APK required.' }); },
     startOverlay: function (opts) { return executeDirect(Object.assign({ type: 'start_overlay' }, opts || {})); },
     updateOverlay: function (opts) { return executeDirect(Object.assign({ type: 'update_overlay' }, opts || {})); },
     stopOverlay: function () { return executeDirect({ type: 'stop_overlay' }); },
