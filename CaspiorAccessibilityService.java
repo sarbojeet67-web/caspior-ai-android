@@ -421,4 +421,57 @@ public class CaspiorAccessibilityService extends AccessibilityService {
         ServiceEventListener listener = eventListener;
         if (listener != null) listener.onStopped(payload);
     }
+
+    public JSONObject getScreenSnapshot() {
+        JSONObject out = new JSONObject();
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null) {
+                out.put("ok", false);
+                out.put("error", "Active screen read nahi ho paayi — app foreground mein kholo.");
+                return out;
+            }
+            String pkg = root.getPackageName() != null ? root.getPackageName().toString() : "";
+            JSONArray nodes = new JSONArray();
+            Queue<AccessibilityNodeInfo> q = new ArrayDeque<>();
+            q.add(root);
+            int visited = 0;
+            while (!q.isEmpty() && nodes.length() < 60 && visited < 220) {
+                AccessibilityNodeInfo n = q.poll();
+                visited++;
+                if (n == null) continue;
+                if (!n.isPassword()) {
+                    String txt = n.getText() != null ? n.getText().toString().trim() : "";
+                    String desc = n.getContentDescription() != null ? n.getContentDescription().toString().trim() : "";
+                    if (n.isClickable() || n.isEditable() || !txt.isEmpty() || !desc.isEmpty()) {
+                        JSONObject item = new JSONObject();
+                        if (!txt.isEmpty()) item.put("text", txt.length() > 60 ? txt.substring(0, 60) : txt);
+                        if (!desc.isEmpty()) item.put("desc", desc.length() > 60 ? desc.substring(0, 60) : desc);
+                        if (n.isClickable()) item.put("click", true);
+                        if (n.isEditable()) item.put("edit", true);
+                        String vid = n.getViewIdResourceName() != null ? n.getViewIdResourceName() : "";
+                        if (!vid.isEmpty()) {
+                            int slash = vid.indexOf('/');
+                            item.put("id", slash >= 0 ? vid.substring(slash + 1) : vid);
+                        }
+                        if (item.length() > 0) nodes.put(item);
+                    }
+                }
+                for (int i = 0; i < n.getChildCount(); i++) {
+                    AccessibilityNodeInfo c = n.getChild(i);
+                    if (c != null) q.add(c);
+                }
+            }
+            out.put("ok", true);
+            out.put("packageName", pkg);
+            out.put("nodes", nodes);
+        } catch (Exception e) {
+            try {
+                out.put("ok", false);
+                out.put("error", e.getMessage());
+            } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
 }
