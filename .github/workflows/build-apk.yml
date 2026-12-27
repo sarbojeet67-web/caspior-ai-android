@@ -79,7 +79,7 @@ jobs:
                       ddir.mkdir(parents=True, exist_ok=True)
                       shutil.copy2(hsrc, ddir / hfn)
                       break
-          for fn in ["CaspiorAgentPlugin.java", "CaspiorAccessibilityService.java", "CaspiorOverlayService.java", "MainActivity.java"]:
+          for fn in ["CaspiorAgentPlugin.java", "CaspiorAccessibilityService.java", "CaspiorOverlayService.java", "CaspiorTaskAlarmReceiver.java", "MainActivity.java"]:
               for sd in search_dirs:
                   src = sd / fn
                   if src.exists():
