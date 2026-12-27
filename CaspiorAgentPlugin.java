@@ -767,7 +767,6 @@ public class CaspiorAgentPlugin extends Plugin {
     }
 
     @PluginMethod
-    @PluginMethod
     public void stopSpeech(PluginCall call) {
         try {
             if (pluginTts != null) {
