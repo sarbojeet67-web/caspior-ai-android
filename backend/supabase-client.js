@@ -156,6 +156,17 @@
     } catch (_) { return false; }
   }
 
+  async function loadUserMemories() {
+    const user = getUser();
+    if (!user || !user.id) return [];
+    try {
+      const url = SB_URL + "/rest/v1/caspior_memories?select=category,fact,source_persona,created_at&order=created_at.asc&limit=100";
+      const res = await fetch(url, { headers: authHeaders() });
+      if (!res.ok) return [];
+      return await res.json();
+    } catch (_) { return []; }
+  }
+
   global.CaspiorSupabase = {
     url: SB_URL,
     signUp,
@@ -167,6 +178,7 @@
     saveChatMessage,
     loadUserChats,
     saveMemory,
+    loadUserMemories,
     saveMoodEvent
   };
 })(window);
