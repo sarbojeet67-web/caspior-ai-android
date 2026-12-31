@@ -1,5 +1,5 @@
-const CACHE_NAME = 'caspior-v119';
-const ASSETS = ['/', '/index.html', '/smart-agent.js', '/native-agent-bridge.js', '/manifest.json', '/icon-192.png', '/icon-512.png', '/bg-lyra.jpg', '/bg-caspior.jpg', '/bg-agent.jpg'];
+const CACHE_NAME = 'caspior-v123';
+const ASSETS = ['/', '/index.html', '/smart-agent.js', '/native-agent-bridge.js', '/backend/caspior-core.js', '/manifest.json', '/icon-192.png', '/icon-512.png', '/bg-lyra.jpg', '/bg-caspior.jpg', '/bg-agent.jpg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)).catch(() => {}));

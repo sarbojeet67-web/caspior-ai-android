@@ -1412,6 +1412,21 @@
         </div>
       </section>
 
+      <!-- AI Backend Provider Switch (v122: Manual Gemini | Groq) -->
+      <section class="glass-card rounded-2xl border border-indigo-400/30 p-3.5 bg-slate-900/80 flex flex-col gap-2" style="flex-shrink:0;">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-indigo-200">AI Backend Provider</div>
+            <div id="provider-status-label" class="text-[11px] text-slate-300 truncate">Active: Gemini (Vision + Full Context)</div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0 bg-slate-950/70 p-1 rounded-xl border border-slate-700/80">
+            <button id="btn-prov-gemini" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">Gemini</button>
+            <button id="btn-prov-groq" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition">Groq</button>
+          </div>
+        </div>
+        <div class="text-[10px] text-slate-400 leading-snug">Groq uses /api/groq (requires GROQ_API_KEY secret in Cloudflare; free tier limits apply). Camera Vision &amp; Photo Edit always use Gemini.</div>
+      </section>
+
       <!-- Language Rectangular Accordion Button -->
       <section class="glass-card rounded-2xl border border-cyan-500/25 overflow-hidden">
         <button id="btn-settings-lang-toggle" type="button"
@@ -2917,6 +2932,9 @@ End with ONE mood tag: [MOOD:smile], [MOOD:laugh], or [MOOD:neutral].`
       }
       if (/\b(open|khol|call|whatsapp|alarm|setting|screen|tap|scroll|search|run|execute|fix|bug|error)\b/i.test(low)) {
         return { key: 'action', label: 'Action', color: '#22d3ee', hint: '[AII_INTENT: ACTION] Ultra-crisp, honest, action-first execution. Never pretend an action ran without verification.' };
+      }
+      if (/\b(search|khojo|find|lookup|latest|news|update|price|meaning|definition|difference between|who is|when is|where is|kitna|kab|kahan|kaun|kya hai|info|information|facts?)\b/i.test(low)) {
+        return { key: 'info_search', label: 'Info / Search', color: '#f59e0b', hint: '[AII_INTENT: INFO_SEARCH] User wants factual information or a search answer. Switch out of casual banter into crisp, direct, honest factual info mode. Clearly state when live web search is needed.' };
       }
       if (/\b(explain|samjhao|learn|seekh|what is|kaise|how does|why|study|exam)\b/i.test(low)) {
         return { key: 'learning', label: 'Learning', color: '#fbbf24', hint: '[AII_INTENT: LEARNING] Clear intuitive breakdown with one relatable example, easy to scan.' };
@@ -8391,5 +8409,115 @@ Output ONLY in this exact format:
     })();
   </script>
 
+
+  <script>
+    (function initHoloToneSyncV121() {
+      const TONE_GLOW = {
+        empathy:     { glow: 'rgba(244,114,182,0.52)', dot: '#f472b6', wave: 'hue-rotate(-30deg) saturate(1.25)' },
+        celebrate:   { glow: 'rgba(56,189,248,0.58)',  dot: '#38bdf8', wave: 'hue-rotate(10deg) brightness(1.15)' },
+        decision:    { glow: 'rgba(167,139,250,0.52)', dot: '#a78bfa', wave: 'hue-rotate(45deg)' },
+        plan:        { glow: 'rgba(52,211,153,0.48)',  dot: '#34d399', wave: 'hue-rotate(-55deg)' },
+        action:      { glow: 'rgba(34,211,238,0.56)',  dot: '#22d3ee', wave: 'none' },
+        info_search: { glow: 'rgba(245,158,11,0.50)',  dot: '#f59e0b', wave: 'hue-rotate(-140deg) saturate(1.2)' },
+        learning:    { glow: 'rgba(251,191,36,0.46)',  dot: '#fbbf24', wave: 'hue-rotate(-130deg)' },
+        casual:      { glow: 'rgba(96,165,250,0.42)',  dot: '#60a5fa', wave: 'none' },
+      };
+
+      window.syncHoloToneUI = function(aii) {
+        try {
+          const key = (aii && aii.key && TONE_GLOW[aii.key]) ? aii.key : 'casual';
+          const t = TONE_GLOW[key];
+          const canvas = document.getElementById('webgl-holo-canvas');
+          if (canvas) {
+            canvas.style.transition = 'filter 0.55s ease';
+            canvas.style.filter = `drop-shadow(0 0 22px ${t.glow})`;
+          }
+          const wave = document.getElementById('holo-response-wave');
+          if (wave) {
+            wave.style.transition = 'filter 0.45s ease';
+            wave.style.filter = t.wave;
+          }
+          const dot = document.getElementById('aii-core-dot');
+          if (dot) {
+            dot.style.background = t.dot;
+            dot.style.boxShadow = `0 0 12px ${t.dot}`;
+          }
+          window.__lastHoloTone = key;
+        } catch (_) {}
+      };
+
+      // Wrap existing updateAiiCoreBar so hologram visual glow stays in sync automatically
+      const origBar = window.updateAiiCoreBar;
+      window.updateAiiCoreBar = function(aii) {
+        if (typeof origBar === 'function') origBar(aii);
+        window.syncHoloToneUI(aii);
+      };
+
+      // Initial sync
+      window.syncHoloToneUI({ key: 'casual' });
+    })();
+  </script>
+  <script src="backend/caspior-core.js"></script>
+
+  <script>
+    (function initProviderSwitchV122() {
+      const btnG = document.getElementById('btn-prov-gemini');
+      const btnQ = document.getElementById('btn-prov-groq');
+      const lbl = document.getElementById('provider-status-label');
+
+      function getProv() {
+        if (window.CaspiorCore && typeof window.CaspiorCore.getProvider === 'function') {
+          return window.CaspiorCore.getProvider();
+        }
+        return localStorage.getItem('caspior_api_provider') === 'groq' ? 'groq' : 'gemini';
+      }
+
+      function setProv(p) {
+        const clean = p === 'groq' ? 'groq' : 'gemini';
+        if (window.CaspiorCore && typeof window.CaspiorCore.setProvider === 'function') {
+          window.CaspiorCore.setProvider(clean);
+        } else {
+          localStorage.setItem('caspior_api_provider', clean);
+        }
+        render();
+      }
+
+      function render() {
+        const p = getProv();
+        if (btnG) {
+          btnG.className = p === 'gemini'
+            ? 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/30 border border-cyan-400/50 text-cyan-100 transition'
+            : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-slate-200 transition';
+        }
+        if (btnQ) {
+          btnQ.className = p === 'groq'
+            ? 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-indigo-500/35 border border-indigo-400/60 text-indigo-100 transition'
+            : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-slate-200 transition';
+        }
+        if (lbl) {
+          lbl.textContent = p === 'groq'
+            ? 'Active: Groq (/api/groq • Text only)'
+            : 'Active: Gemini (Vision + Full Context)';
+        }
+      }
+
+      if (btnG) btnG.addEventListener('click', () => setProv('gemini'));
+      if (btnQ) btnQ.addEventListener('click', () => setProv('groq'));
+      render();
+    })();
+  </script>
+
+  <script>
+    window.onCaspiorOverlayMicTap = function() {
+      try {
+        const micBtn = document.getElementById('mic-btn');
+        if (!micBtn) return;
+        const alreadyOn = micBtn.classList.contains('listening') || micBtn.getAttribute('aria-pressed') === 'true';
+        if (!alreadyOn) {
+          micBtn.click();
+        }
+      } catch (_) {}
+    };
+  </script>
 </body>
 </html>
