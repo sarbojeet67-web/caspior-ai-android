@@ -167,7 +167,7 @@ public class CaspiorOverlayService extends Service {
         if (rootPill == null) {
             createDynamicIslandOverlay(
                     title != null ? title : ("lyra".equals(currentPersona) ? "Lyra" : "Caspior"),
-                    status != null ? status : "Listening..."
+                    status != null ? status : "Tap to talk"
             );
         } else {
             applyPersonaTheme(currentPersona, !isUpdate);
@@ -243,7 +243,8 @@ public class CaspiorOverlayService extends Service {
     private void openMainApp() {
         Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
         if (launch != null) {
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            launch.putExtra("auto_mic", true);
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             startActivity(launch);
         }
     }
